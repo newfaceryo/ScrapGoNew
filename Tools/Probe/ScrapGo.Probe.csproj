@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;netstandard2.1</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Server/ScrapGo.Server.csproj" />
+    <ProjectReference Include="../../Network/Protocol/ScrapGo.Protocol.csproj" />
+    <Compile Include="../../Tests/Cases/*.cs" Link="Cases/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

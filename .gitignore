@@ -1,0 +1,40 @@
+# .NET and IDE output
+**/bin/
+**/obj/
+.dotnet/
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.iml
+TestResults/
+__pycache__/
+*.pyc
+Artifacts/
+
+# Unity / Tuanjie local output
+/Client/[Ll]ibrary/
+/Client/[Tt]emp/
+/Client/[Ll]ogs/
+/Client/[Oo]bj/
+/Client/[Bb]uild*/
+/Client/UserSettings/
+/Client/MemoryCaptures/
+/Client/Recordings/
+/Client/*.csproj
+/Client/*.sln*
+/Client/*.unityproj
+/Client/*.pidb
+/Client/.vsconfig
+/Client/.vscode/
+/Client/.plastic/
+# Keep credentials, raw player logs and private assets out of the repository
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.keystore
+*.jks
+/Local/
+/Content/Private/

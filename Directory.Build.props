@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' And !Exists('$(MSBuildProjectDirectory)/ProjectSettings/ProjectVersion.txt')">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)Artifacts/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)Artifacts/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <LangVersion>9.0</LangVersion>
+    <Deterministic>true</Deterministic>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

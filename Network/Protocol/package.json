@@ -1,0 +1,10 @@
+{
+  "name": "com.scrapgo.protocol",
+  "displayName": "ScrapGo Protocol",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "description": "Shared round transcripts and direct peer sessions.",
+  "dependencies": {
+    "com.scrapgo.battle": "0.1.0"
+  }
+}

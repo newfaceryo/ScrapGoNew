@@ -1,0 +1,7 @@
+{
+  "name": "com.scrapgo.battle",
+  "displayName": "ScrapGo Battle",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "description": "Deterministic action scheduling shared by all hosts."
+}

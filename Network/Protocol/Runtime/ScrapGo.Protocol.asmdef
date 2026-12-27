@@ -1,0 +1,6 @@
+{
+  "name": "ScrapGo.Protocol",
+  "rootNamespace": "ScrapGo.Protocol",
+  "references": ["ScrapGo.Battle"],
+  "noEngineReferences": true
+}

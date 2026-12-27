@@ -1,0 +1,13 @@
+* text=auto
+*.cs text eol=lf
+*.md text eol=lf
+*.meta text eol=lf
+*.asmdef text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.csproj text eol=lf
+*.sln text eol=crlf
+*.png binary
+*.fbx binary
+*.glb binary
+*.blend binary
