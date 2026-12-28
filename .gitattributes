@@ -5,6 +5,7 @@
 *.asmdef text eol=lf
 *.json text eol=lf
 *.py text eol=lf
+*.dart.in text eol=lf
 *.csproj text eol=lf
 *.sln text eol=crlf
 *.png binary

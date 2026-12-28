@@ -196,8 +196,12 @@ namespace ScrapGo.Battle
                 Log(EventKind.Action, from, to, action: action);
                 if (release)
                 {
+                    var power = state.Rules.Get(powerId);
+                    int charge = from.Overcharge;
+                    Modifier(from, OverchargeUp, null);
+                    if (state.Rules.Extended) Log(EventKind.Overcharge, from, to, charge, from.Np);
                     ChangeNp(from, from, -from.Np);
-                    Cast(from, to, state.Rules.Get(powerId), color);
+                    Cast(from, to, power, color, charge);
                     powerId = 0;
                 }
                 else if (kind != ActionKind.Prepare)

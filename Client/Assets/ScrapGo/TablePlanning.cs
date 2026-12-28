@@ -81,7 +81,7 @@ namespace ScrapGo.Client
             Label(36, 548, 790, 42, "本轮手牌", 23, Paper, true);
             Label(167, 550, 635, 40, "同一张最多用两次，第二次不能暴击", 17, Dim);
             Label(885, 548, 188, 42, "宝具", 23, Gold, true);
-            Label(965, 550, 440, 40, "NP 满 100% 可选", 17, Dim);
+            Label(965, 550, 440, 40, "NP 满 100% 可选，OC 以释放时为准", 17, Dim);
             for (int i = 0; i < 5; i++) CardButton(36 + i * 164, 153, (char)('0' + i), i, false);
             for (int i = 0; i < 3; i++) CardButton(885 + i * 176, 167, (char)('X' + i), i, true);
         }
@@ -97,7 +97,7 @@ namespace ScrapGo.Client
             var r = new Rect(x, 599, width, 151);
             bool hover = r.Contains(pointer);
             if (enabled && Hit(r)) draft.Pick(token);
-            if (hover) tip = special ? PowerHint(match.State.Rules.Get(u.Definition.Special)) :
+            if (hover) tip = special ? PowerHint(match.State.Rules.Get(u.Definition.Special), u.Overcharge) :
                 NameOf(u.Id) + "的" + HueName(color) + "牌   /   首次正常攻击，重复选择按基础攻击力的 70% 结算，不产星、不暴击。";
             Color ink = available ? hue : Color.Lerp(hue, Background, .5f);
             Box(x, 599, width, 151, enabled && hover ? Paper : special && available ? Gold : Border, 9);
@@ -106,7 +106,8 @@ namespace ScrapGo.Client
             Label(x + width - 54, 610, 39, 27, HueName(color), 17, ink, true, TextAnchor.MiddleRight);
             Mark(x + width / 2, 667, color, ink);
             string footer = special ? count > 0 ? "已排入" : !u.Alive ? "已退场" : u.Np < BattleRules.Scale ?
-                "NP " + u.Np / 100 + "%" : draft.Hand.Specials[i] == '-' ? "不可用" : PowerName(u.Definition.Special) :
+                "NP " + u.Np / 100 + "%" : draft.Hand.Specials[i] == '-' ? "不可用" :
+                PowerName(u.Definition.Special) + "  OC" + u.Overcharge :
                 count == 0 ? "普攻" : count == 1 ? "再用 70%" : "已用完";
             Label(x, 704, width, 33, footer, 17, available ? (special ? Gold : Paper) : Dim,
                 true, TextAnchor.MiddleCenter);
@@ -133,12 +134,13 @@ namespace ScrapGo.Client
                 "双方同时暗选。红胜绿、绿胜蓝、蓝胜红。普通平局双方各扣 1 HP，并获得 NP 和暴击星。",
                 "普通牌最多使用两次。第二次按 70% 基础攻击力结算，不能暴击、不产星。三连胜可追加攻击。",
                 "宝具需 100% NP，占准备和释放两格。即使比色输了，只要先手攻击后仍能行动，依然可以释放。",
+                "宝具每满 100% NP 获得 1 档 OC，技能也能加档，最高 5 档。释放时消耗全部 NP，战报显示实际档位。",
                 "先点技能，按高亮选择目标。双方技能交替结算，A 先手。技能按钮上的轮数表示剩余冷却。",
                 "点「推荐排法」可自动选择技能和卡牌。锁定后看本轮战报。全灭的一方输，第 30 轮仍未决则平局。",
                 "两台电脑点「局域网」分享邀请。同机双开也可点「同机开房」和「加入对局」。断线需重新开房。"
             };
             for (int i = 0; i < hints.Length; i++)
-                Label(260, 261 + i * 53, 930, 48, hints[i], 18, Paper);
+                Label(260, 255 + i * 50, 930, 48, hints[i], 18, Paper);
             if (Button(597, 626, 245, 54, "回到对局", true, primary: true, modal: true)) help = false;
         }
     }

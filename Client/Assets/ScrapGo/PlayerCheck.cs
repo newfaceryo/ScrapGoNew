@@ -146,6 +146,10 @@ namespace ScrapGo.Client
                 Tap(200, 850);
                 if (draft.Slots != 0 || draft.CanUndo) throw new InvalidOperationException("Draft did not clear");
                 Screenshot("deal");
+                pointer = new Vector2(946, 666);
+                Screenshot("special");
+                if (tip == null || !tip.Contains("当前OC1") || !tip.Contains("特性2"))
+                    throw new InvalidOperationException("Missing special preview");
             }
             float deadline = Time.realtimeSinceStartup + 60;
             while (!match.Finished)
@@ -183,13 +187,19 @@ namespace ScrapGo.Client
                     Screenshot("events");
                     Tap(348, 853);
                     if (page != 1) throw new InvalidOperationException("Event paging failed");
+                    int charge = Array.FindIndex(lines, line => line.Contains("破阵斩") && line.Contains("OC2"));
+                    if (charge < 0 || !lines.Any(line => line.Contains("特性 2") && line.Contains("130%")))
+                        throw new InvalidOperationException("Missing OC or trait result in the report");
+                    page = charge / 18;
+                    Screenshot("overcharge");
+                    page = 1;
                     Tap(95, 853);
                     Tap(1260, 324);
                 }
             }
             var finished = match;
             var records = new[] { Replay.Header(history[0], seed) }.Concat(history.Skip(1).Select(Replay.Entry));
-            if (Replay.Verify(records, Practice.Start).Digest != finished.Digest)
+            if (Replay.VerifyPractice(records).Digest != finished.Digest)
                 throw new InvalidOperationException("Player history mismatch");
             if (capture || inviteCheck != null)
             {

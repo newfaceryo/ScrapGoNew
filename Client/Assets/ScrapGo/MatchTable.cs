@@ -212,8 +212,11 @@ namespace ScrapGo.Client
                 Box(left, 126, 218, 143, selectable ? (hover ? Paper : Gold) : Border, 8);
                 Box(left + 2, 128, 214, 139, u.Alive ? Surface : Muted, 7);
                 Box(left + 15, 142, 5, 21, u.Alive ? accent : Dim, 2);
-                Label(left + 28, 135, 115, 34, NameOf(u.Id), 22, u.Alive ? Paper : Dim, true);
-                Label(left + 131, 137, 71, 30, selectable ? "选目标" : u.Alive ? team.Side + (i + 1).ToString() : "退场",
+                Label(left + 28, 135, 58, 34, NameOf(u.Id), 22, u.Alive ? Paper : Dim, true);
+                var traits = u.Traits.Distinct().ToArray();
+                if (u.Alive && traits.Length > 0)
+                    Label(left + 85, 137, 65, 30, "特性 " + traits[0] + (traits.Length > 1 ? "+" : ""), 15, Dim);
+                Label(left + 151, 137, 52, 30, selectable ? "选目标" : u.Alive ? team.Side + (i + 1).ToString() : "退场",
                     16, selectable ? Gold : Dim, true, TextAnchor.MiddleRight);
                 Meter(left + 15, 174, "HP", u.Hp, u.Definition.MaxHp, accent, false);
                 Meter(left + 15, 201, "NP", u.Np, BattleRules.Scale, Gold, true);
@@ -221,7 +224,7 @@ namespace ScrapGo.Client
                 string strips = "";
                 foreach (var status in u.Statuses)
                 {
-                    string label = Short(status.Effect.Kind);
+                    string label = StatusName(status.Effect);
                     if (visible >= 3 || strips.Length + label.Length > 10) break;
                     strips += (visible == 0 ? "" : "  ") + label;
                     visible++;
@@ -229,9 +232,11 @@ namespace ScrapGo.Client
                 if (u.Statuses.Count > visible) strips += "  +" + (u.Statuses.Count - visible);
                 if (strips.Length == 0) strips = u.Alive ? "状态正常" : "已失去行动能力";
                 Label(left + 15, 231, 192, 29, strips, 15, u.Statuses.Count > 0 ? Gold : Dim);
-                if (hover && u.Statuses.Count > 0)
-                    tip = NameOf(u.Id) + "  " + string.Join("  ", u.Statuses.Select(s =>
-                        Short(s.Effect.Kind) + (s.Turns > 0 ? " " + s.Turns + "轮" : "") + (s.Uses > 0 ? " " + s.Uses + "次" : "")));
+                if (hover && u.Alive)
+                    tip = NameOf(u.Id) + "  /  特性 " + (traits.Length == 0 ? "无" : string.Join("、", traits)) +
+                        "  /  当前OC" + u.Overcharge + "     " + string.Join("  ", u.Statuses.Select(s =>
+                            StatusName(s.Effect) + (s.Turns > 0 ? " " + s.Turns + "轮" : "") +
+                            (s.Uses > 0 ? " " + s.Uses + "次" : "") + (s.Charge > 1 ? " OC" + s.Charge : "")));
             }
         }
 

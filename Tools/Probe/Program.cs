@@ -46,6 +46,7 @@ namespace ScrapGo.Probe
                 SelfTest();
                 BattleCases.Run();
                 EffectCases.Run();
+                LaplaceCases.Run();
                 InvariantCases.Run();
                 LocalPeerCases.Run();
                 return Reference();

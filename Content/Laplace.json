@@ -1,0 +1,107 @@
+{
+  "format": "laplace-v1",
+  "powers": [
+    {"nice": {"id": 11, "coolDown": [3], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upAtk", "vals": [{"id": 100}]}], "svals": [{"Value": 150, "Turn": 2}]},
+      {"funcType": "addState", "funcTargetType": "self", "funcTargetTeam": "player",
+       "buffs": [{"type": "upChagetd", "vals": [{"id": 100}, {"id": 101}]}],
+       "svals": [{"Value": 1, "Turn": 2, "Count": 1}]},
+      {"funcType": "gainStar", "funcTargetType": "self", "funcTargetTeam": "player", "svals": [{"Value": 5}]}
+    ]}},
+    {"nice": {"id": 14, "functions": [
+      {"funcType": "damageNpIndividual", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "svals":  [{"Value": 3200, "Target": 2, "Correction": 1200}],
+       "svals2": [{"Value": 3200, "Target": 2, "Correction": 1300}],
+       "svals3": [{"Value": 3200, "Target": 2, "Correction": 1400}],
+       "svals4": [{"Value": 3200, "Target": 2, "Correction": 1500}],
+       "svals5": [{"Value": 3200, "Target": 2, "Correction": 1600}]},
+      {"funcType": "addState", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "buffs": [{"type": "downDefence", "vals": [{"id": 200}]}],
+       "svals":  [{"Value": 120, "Turn": 2}], "svals2": [{"Value": 140, "Turn": 2}],
+       "svals3": [{"Value": 160, "Turn": 2}], "svals4": [{"Value": 180, "Turn": 2}],
+       "svals5": [{"Value": 200, "Turn": 2}]}
+    ]}},
+    {"nice": {"id": 22, "coolDown": [4], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "all",
+       "buffs": [{"type": "upDropnp", "vals": [{"id": 100}]}], "svals": [{"Value": 300, "Turn": 3}]},
+      {"funcType": "gainMultiplyNp", "funcTargetType": "ptAll", "funcTargetTeam": "all",
+       "functvals": [{"id": 2}], "svals": [{"Value": 200}]}
+    ]}},
+    {"nice": {"id": 24, "functions": [
+      {"funcType": "damageNpHpratioLow", "funcTargetType": "enemyAll", "funcTargetTeam": "player",
+       "svals":  [{"Value": 1450, "Target": 700}], "svals2": [{"Value": 1450, "Target": 900}],
+       "svals3": [{"Value": 1450, "Target": 1100}], "svals4": [{"Value": 1450, "Target": 1300}],
+       "svals5": [{"Value": 1450, "Target": 1500}]},
+      {"funcType": "gainHpPer", "funcTargetType": "ptAll", "funcTargetTeam": "player", "svals": [{"Value": 55}]}
+    ]}},
+    {"nice": {"id": 31, "coolDown": [4], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upDefence", "vals": [{"id": 100}]}], "svals": [{"Value": 160, "Turn": 2}]}
+    ]}},
+    {"nice": {"id": 33, "coolDown": [5], "functions": [
+      {"funcType": "gainNp", "funcTargetType": "ptOne", "funcTargetTeam": "player", "svals": [{"Value": 3800}]},
+      {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
+       "buffs": [{"type": "upChagetd", "vals": [{"id": 100}, {"id": 101}]}],
+       "svals": [{"Value": 1, "Turn": 3, "Count": 1}]}
+    ]}},
+    {"nice": {"id": 34, "functions": [
+      {"funcType": "damageNp", "funcTargetType": "enemy", "funcTargetTeam": "player", "svals": [{"Value": 2700}]},
+      {"funcType": "gainStar", "funcTargetType": "self", "funcTargetTeam": "player",
+       "svals": [{"Value": 11}], "svals2": [{"Value": 14}], "svals3": [{"Value": 17}],
+       "svals4": [{"Value": 20}], "svals5": [{"Value": 23}]},
+      {"funcType": "shortenSkill", "funcTargetType": "self", "funcTargetTeam": "player",
+       "svals": [{"Value": 1, "Value2": 1}]}
+    ]}},
+    {"nice": {"id": 41, "coolDown": [3], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
+       "buffs": [{"type": "upTolerance", "vals": [{"id": 100}]}], "svals": [{"Value": 500, "Turn": 2}]},
+      {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
+       "buffs": [{"type": "upToleranceSubstate", "vals": [{"id": 100}]}],
+       "svals": [{"Value": 500, "Turn": 2}]},
+      {"funcType": "gainHp", "funcTargetType": "ptOne", "funcTargetTeam": "player", "svals": [{"Value": 550}]}
+    ]}},
+    {"nice": {"id": 44, "functions": [
+      {"funcType": "damageNpHpratioHigh", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "svals":  [{"Value": 2400, "Target": 500}], "svals2": [{"Value": 2400, "Target": 800}],
+       "svals3": [{"Value": 2400, "Target": 1100}], "svals4": [{"Value": 2400, "Target": 1400}],
+       "svals5": [{"Value": 2400, "Target": 1700}]},
+      {"funcType": "addState", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "buffs": [{"type": "donotAct", "vals": [{"id": 200}]}], "svals": [{"Rate": 500, "Turn": 1}]}
+    ]}},
+    {"nice": {"id": 51, "coolDown": [3], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upNpdamage", "vals": [{"id": 100}]}], "svals": [{"Value": 150, "Turn": 2}]},
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upChagetd", "vals": [{"id": 100}, {"id": 101}]}],
+       "svals": [{"Value": 1, "Turn": 2, "Count": 1}]}
+    ]}},
+    {"nice": {"id": 52, "coolDown": [4], "functions": [
+      {"funcType": "subState", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "traitVals": [{"id": 100}, {"id": -101}], "svals": [{"Value": 0, "Value2": 1}]},
+      {"funcType": "addState", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "buffs": [{"type": "downAtk", "vals": [{"id": 200}]}], "svals": [{"Value": 150, "Turn": 2}]}
+    ]}},
+    {"nice": {"id": 54, "functions": [
+      {"funcType": "damageNpPierce", "funcTargetType": "enemyAll", "funcTargetTeam": "player",
+       "svals": [{"Value": 1500}], "svals2": [{"Value": 1600}], "svals3": [{"Value": 1700}],
+       "svals4": [{"Value": 1800}], "svals5": [{"Value": 1900}]},
+      {"funcType": "shortenBuffturn", "funcTargetType": "enemyAll", "funcTargetTeam": "player",
+       "svals": [{"Value": 1, "TargetList": [100, -101], "IgnoreIndivUnreleaseable": 1}]}
+    ]}},
+    {"nice": {"id": 61, "coolDown": [4], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upAtk", "vals": [{"id": 100}]}], "svals": [{"Value": 110, "Turn": 2}]},
+      {"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "player",
+       "buffs": [{"type": "upDefence", "vals": [{"id": 100}]}], "svals": [{"Value": 80, "Turn": 2}]}
+    ]}},
+    {"nice": {"id": 64, "functions": [
+      {"funcType": "damageNp", "funcTargetType": "enemy", "funcTargetTeam": "player", "svals": [{"Value": 3050}]},
+      {"funcType": "gainNp", "funcTargetType": "self", "funcTargetTeam": "player",
+       "svals": [{"Value": 1800}], "svals2": [{"Value": 2300}], "svals3": [{"Value": 2800}],
+       "svals4": [{"Value": 3300}], "svals5": [{"Value": 3800}]},
+      {"funcType": "gainNpBuffIndividualSum", "funcTargetType": "self", "funcTargetTeam": "player",
+       "traitVals": [{"id": 100}, {"id": -101}], "svals": [{"Value": 200}]}
+    ]}}
+  ]
+}

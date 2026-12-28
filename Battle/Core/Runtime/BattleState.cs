@@ -35,18 +35,19 @@ namespace ScrapGo.Battle
 
     public sealed class Status
     {
-        public readonly int Id, Source, PowerId, EffectIndex;
+        public readonly int Id, Source, PowerId, EffectIndex, Charge;
         public readonly Effect Effect;
         public int Turns { get; internal set; }
         public int Uses { get; internal set; }
 
-        internal Status(int id, int source, Power power, int index)
+        internal Status(int id, int source, Power power, int index, int charge)
         {
             Id = id;
             Source = source;
             PowerId = power.Id;
             EffectIndex = index;
-            Effect = power.Effects[index];
+            Charge = power.HasStages ? charge : 1;
+            Effect = power.AtCharge(Charge)[index];
             Turns = Effect.Turns;
             Uses = Effect.Uses;
         }
@@ -63,6 +64,22 @@ namespace ScrapGo.Battle
         public int Hp { get; internal set; }
         public int Np { get; internal set; }
         public bool Alive => Hp > 0;
+        // This preview never consumes buff uses. Re-evaluate after skills, immediately before release.
+        public int Overcharge => Math.Clamp(Np / BattleRules.Scale +
+            Buffs.Where(b => b.Effect.Kind == EffectKind.OverchargeUp).Sum(b => b.Effect.Value), 1, 5);
+        public IEnumerable<int> Traits => ActiveTraits(false);
+        internal IEnumerable<int> BuffTraits => Buffs.SelectMany(b => b.Effect.Traits);
+
+        // Duplicate granted traits matter for count-based effects. Suppression has final priority.
+        internal IEnumerable<int> ActiveTraits(bool includeBuffs)
+        {
+            var suppress = Buffs.Where(b => b.Effect.Kind == EffectKind.SuppressTrait)
+                .Select(b => b.Effect.Value).ToArray();
+            var traits = Definition.Tags.Concat(Buffs.Where(b => b.Effect.Kind == EffectKind.AddTrait)
+                .Select(b => b.Effect.Value));
+            if (includeBuffs) traits = traits.Concat(BuffTraits);
+            return traits.Where(t => !suppress.Contains(t));
+        }
         public readonly IReadOnlyList<Status> Statuses;
         public readonly IReadOnlyList<int> Cooldowns;
         internal readonly List<Status> Buffs;
@@ -221,7 +238,10 @@ namespace ScrapGo.Battle
                     s.Append(FormattableString.Invariant($"|u{u.Id},{u.Hp},{u.Np}"));
                     foreach (var cd in u.Timers) s.Append('/').Append(cd.ToString(CultureInfo.InvariantCulture));
                     foreach (var b in u.Buffs)
+                    {
                         s.Append(FormattableString.Invariant($"/b{b.Id},{b.Source},{b.PowerId},{b.EffectIndex},{b.Turns},{b.Uses}"));
+                        if (b.Charge > 1) s.Append('c').Append((char)('0' + b.Charge));
+                    }
                 }
             }
             return s.ToString();

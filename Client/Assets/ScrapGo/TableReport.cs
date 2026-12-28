@@ -94,7 +94,10 @@ namespace ScrapGo.Client
                     if (e.Kind == EventKind.Action)
                         actions.Add(e.Action.Value.Kind == ActionKind.Draw ? "平局" : NameOf(e.Source) + ActionName(e.Action.Value));
                     else if (e.Kind == EventKind.Blocked) actions.Add(NameOf(e.Source) + Why(e.Reason));
-                    else if (e.Kind == EventKind.Damage && e.Value > 1) actions.Add(NameOf(e.Target) + " -" + e.Value);
+                    else if (e.Kind == EventKind.Overcharge) actions.Add("OC" + e.Value);
+                    else if (e.Kind == EventKind.TraitBonus || e.Kind == EventKind.CountBonus) actions.Add("特攻");
+                    else if ((e.Kind == EventKind.Damage || e.Kind == EventKind.HpLost) && e.Value > 1)
+                        actions.Add(NameOf(e.Target) + " -" + e.Value);
                     else if (e.Kind == EventKind.Revived) actions.Add(NameOf(e.Target) + "复活");
                 }
                 string row = actions.Count == 0 ? "双方胜负已定，本格未执行" : string.Join("  ·  ", actions);

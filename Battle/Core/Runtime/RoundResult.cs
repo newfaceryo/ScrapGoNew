@@ -7,7 +7,8 @@ namespace ScrapGo.Battle
     public enum EventKind
     {
         Skill, Action, Blocked, Damage, Heal, Np, Stars, Applied, Consumed, Expired, Removed,
-        Triggered, Died, Revived, Failed, Critical, Roll, End
+        Triggered, Died, Revived, Failed, Critical, Roll, End,
+        Overcharge, TraitBonus, CooldownChanged, TurnsChanged, UsesChanged, HpLost, DeathCheck, CountBonus
     }
 
     public enum BlockedBy { None, Dead, Stunned, Sealed, LowNp, NoTarget, Cooldown }
@@ -16,8 +17,8 @@ namespace ScrapGo.Battle
     {
         // Pre-planning skills use slot -1. End-of-round processing uses slot 6.
         // A zero unit ID denotes a system action. For a Roll, Instance holds the stream
-        // cursor, Detail the stream ID and Value the bounded result. Otherwise Instance
-        // identifies a specific status or is zero.
+        // cursor, Detail the stream ID and Value the bounded result. CooldownChanged uses
+        // Instance for the one-based skill slot. Otherwise Instance identifies a status or is zero.
         public readonly int Sequence, Round, Slot, Source, Target, PowerId, EffectIndex, Instance, Value, Detail, CardId;
         public readonly EventKind Kind;
         public readonly BlockedBy Reason;

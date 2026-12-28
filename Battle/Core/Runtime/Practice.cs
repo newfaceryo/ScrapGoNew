@@ -9,7 +9,8 @@ namespace ScrapGo.Battle
     public static class Practice
     {
         public const uint Seed = 20250525;
-        public static BattleState Start(uint seed = Seed) => new BattleState(Pilot.Create(), seed);
+        public static BattleState Start(uint seed = Seed) => new BattleState(LaplacePilot.Create(), seed);
+        public static BattleState StartM2(uint seed = Seed) => new BattleState(Pilot.Create(), seed);
 
         public static string Choose(BattleState state, Seat side)
         {

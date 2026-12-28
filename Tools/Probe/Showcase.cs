@@ -54,8 +54,11 @@ namespace ScrapGo.Probe
             var d = (Duel)match;
             Console.WriteLine($"Round {d.Index}  {d.PlanA} vs {d.PlanB}");
             Console.WriteLine("  " + string.Join("  ", d.Last.Events.Where(e => e.Kind == EventKind.Action ||
-                e.Kind == EventKind.Blocked || e.Kind == EventKind.Revived || e.Kind == EventKind.Died).Select(e =>
+                e.Kind == EventKind.Blocked || e.Kind == EventKind.Revived || e.Kind == EventKind.Died ||
+                e.Kind == EventKind.Overcharge || e.Kind == EventKind.TraitBonus).Select(e =>
                     e.Kind == EventKind.Action ? Session.Encode(e.Action.Value) :
+                    e.Kind == EventKind.Overcharge ? $"#{e.Source}:OC{e.Value}" :
+                    e.Kind == EventKind.TraitBonus ? $"#{e.Target}:Trait({e.Detail})x{e.Value}/10000" :
                     e.Kind == EventKind.Blocked ? $"#{e.Source}:{e.Reason}" : $"#{e.Target}:{e.Kind}")));
             Print(d.State);
             Console.WriteLine($"  {d.Digest.Substring(0, 12)}  {d.State.Result}");
@@ -63,7 +66,7 @@ namespace ScrapGo.Probe
 
         internal static string Run(string mode, string path, uint seed = Practice.Seed)
         {
-            if (mode == "replay") return Replay.Verify(File.ReadLines(path), Practice.Start, Report).Digest;
+            if (mode == "replay") return Replay.VerifyPractice(File.ReadLines(path), Report).Digest;
             var d = new Duel(Practice.Start(seed));
             var records = new List<string> { Replay.Header(d, seed) };
             while (!d.Finished)

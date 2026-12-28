@@ -28,10 +28,30 @@ namespace ScrapGo.Client
             Stun => "眩晕", NPSeal => "宝具封印", BusterPerformance => "红牌威力",
             ArtsCorrection => "蓝牌易伤", QuickCorrection => "绿牌易伤", ImmediateHurt => "伤害",
             StarGen2 => "暴击星", HPRecovery => "治疗", DebuffCleanse => "净化", BuffRemoval => "驱散",
+            OverchargeUp => "OC", RemovalResist => "解除耐性", RemovalGrant => "解除成功率",
+            DeathImmune => "即死免疫", DeathResist => "即死耐性", DeathGrant => "即死成功率",
+            HealGrant => "治疗量", HPRecoveryGain => "受治疗量", NPScale => "当前NP",
+            PercentHeal => "按最大HP回复", HpLoss => "扣血", SafeHpLoss => "扣血保底1",
+            PercentHpLoss => "扣最大HP的", SafePercentHpLoss => "扣最大HP保底1",
+            InstantDeath => "即死", ForceInstantDeath => "强制即死", IgnoreDefenseHurt => "无视防御伤害",
+            TraitDamage => "伤害", LowHpDamage => "伤害", HighHpDamage => "伤害", SafeDamage => "伤害保底1",
+            SkillCooldown => "冷却", RemoveStatus => "解除", ChangeBuffTurns => "状态轮数", ChangeBuffUses => "状态次数",
+            AddTrait => "赋予特性", SuppressTrait => "暂时移除特性", TraitCountDamage => "叠加特攻",
+            StatusDamage => "状态特攻", NPPerBuff => "每个匹配状态NP", NPPerStar => "每颗暴击星NP",
+            NPPerTrait => "每项特性NP", NPPerTarget => "每名符合者NP",
             _ => kind.ToString()
         };
 
-        private string PowerHint(Power power)
+        private static string Percent(int value) => (value / 100f).ToString("0.##") + "%";
+        private static string StatusName(Effect e)
+        {
+            string name = Short(e.Kind);
+            if (e.Kind == OverchargeUp) return name + "+" + e.Value;
+            if (e.Kind is AddTrait or SuppressTrait) return name + e.Value;
+            return e.Value == 0 || e.Kind == Trigger || e.Kind == Guts ? name : name + (e.Negative ? "↓" : "↑");
+        }
+
+        private string PowerHint(Power power, int oc = 0)
         {
             string Description(Effect e)
             {
@@ -51,16 +71,37 @@ namespace ScrapGo.Client
                     var child = match.State.Rules.Get(e.Value);
                     what += string.Join("、", child.Effects.Select(s => Short(s.Kind)));
                 }
+                else if (e.Kind == AddTrait || e.Kind == SuppressTrait) what += e.Value;
+                else if (e.Kind == RemoveStatus)
+                {
+                    what += e.Value == 0 ? "全部匹配状态" :
+                        (e.Value > 0 ? "最早" : "最新") + Math.Abs(e.Value) + "个匹配状态";
+                }
                 else if (e.Value != 0)
                 {
-                    bool flat = e.Kind == HPRecovery || e.Kind == StarGen2 || e.Kind == Guts;
-                    what += (e.Value > 0 ? "+" : "") + (flat ? e.Value.ToString() : (e.Value / 100f).ToString("0.#") + "%");
+                    bool flat = e.Kind is HPRecovery or StarGen2 or Guts or OverchargeUp or SkillCooldown or
+                        ChangeBuffTurns or ChangeBuffUses or HpLoss or SafeHpLoss;
+                    if (e.Kind == SkillCooldown && e.SkillSlot > 0) what = "技能" + e.SkillSlot + what;
+                    bool ratio = e.Kind is TraitDamage or LowHpDamage or HighHpDamage or SafeDamage or
+                        TraitCountDamage or StatusDamage or ImmediateHurt or IgnoreDefenseHurt;
+                    what += (e.Value > 0 && !ratio ? "+" : "") + (flat ? e.Value.ToString() : Percent(e.Value));
+                    if (e.Kind == TraitDamage) what += "（特性" + e.Traits[0] + "时 ×" + Percent(e.Bonus) + "）";
+                    if (e.Kind == StatusDamage) what += "（状态" + e.Traits[0] + "时 ×" + Percent(e.Bonus) + "）";
+                    if (e.Kind == TraitCountDamage) what += "（每项+" + Percent(e.Bonus) + "）";
+                    if (e.Kind == LowHpDamage || e.Kind == HighHpDamage)
+                        what += " + " + (e.Kind == LowHpDamage ? "已损" : "剩余") + "血量比例×" + Percent(e.Bonus);
                 }
-                return who + " " + (e.Chance < 10000 ? e.Chance / 100 + "%概率 " : "") + what +
+                if (e.Kind is RemoveStatus or ChangeBuffTurns or ChangeBuffUses or NPPerBuff or NPPerTrait or NPPerTarget)
+                    what += e.Traits.SequenceEqual(new[] { -101, 100 }) ? "（常规强化，OC除外）" :
+                        e.Traits.Count == 0 ? "" : "（状态特性" + string.Join("/", e.Traits) + "）";
+                if (e.Count.Limit > 0) what += "（上限" + e.Count.Limit + "）";
+                return who + " " + (e.Chance != 10000 ? Percent(e.Chance) + "概率 " : "") + what +
                     (e.Turns == 0 ? "" : " " + e.Turns + "轮") + (e.Uses == 0 ? "" : " " + e.Uses + "次") +
-                    (e.Tag == 0 ? "" : "（特性 " + e.Tag + "）");
+                    (e.Tag == 0 ? "" : "（特性 " + e.Tag + "）") +
+                    (e.Conditions.Count == 0 ? "" : "（特性 " + string.Join("/", e.Conditions) + "）");
             }
-            return PowerName(power.Id) + "   /   " + string.Join("   ·   ", power.Effects.Select(Description)) +
+            return PowerName(power.Id) + (oc == 0 ? "" : "  当前OC" + oc) + "   /   " +
+                string.Join("   ·   ", power.AtCharge(Math.Max(1, oc)).Select(Description)) +
                 (power.Cooldown > 0 ? "   /   冷却 " + power.Cooldown + " 轮" : "");
         }
 
@@ -89,13 +130,21 @@ namespace ScrapGo.Client
                     (e.Action.HasValue ? ActionName(e.Action.Value) : PowerName(e.PowerId)),
                 EventKind.Damage => to + "  受到 " + e.Value + " 伤害，剩余 HP " + e.Detail,
                 EventKind.Heal => to + "  恢复 " + e.Value + " HP",
+                EventKind.HpLost => to + "  扣除 " + e.Value + " HP，剩余 HP " + e.Detail,
+                EventKind.DeathCheck => to + "  即死判定，最终概率 " + Percent(e.Value),
+                EventKind.Overcharge => who + "  " + PowerName(e.PowerId) + "  OC" + e.Value + "，消耗 " + Percent(e.Detail) + " NP",
+                EventKind.TraitBonus => to + "  特性 " + e.Detail + "，伤害倍率 ×" + Percent(e.Value),
+                EventKind.CountBonus => to + "  特性计数 " + e.Detail + "，伤害倍率 ×" + Percent(e.Value),
+                EventKind.CooldownChanged => to + "  技能" + e.Instance + " 冷却剩余 " + e.Detail + " 轮",
+                EventKind.TurnsChanged => to + "  状态 #" + e.Instance + " 剩余 " + e.Detail + " 轮",
+                EventKind.UsesChanged => to + "  状态 #" + e.Instance + " 剩余 " + e.Detail + " 次",
                 EventKind.Np => to + "  NP " + (e.Value / 100f).ToString("+0.##;-0.##;0") + "%，现有 " +
                     (e.Detail / 100f).ToString("0.##") + "%",
                 EventKind.Stars => who + (e.Value < 0 ? "  分配暴击星 " : "  获得暴击星 ") + Math.Abs(e.Value),
                 EventKind.Critical => who + "  暴击",
-                EventKind.Applied => to + "  获得状态  " + Short((EffectKind)e.Detail),
-                EventKind.Expired => to + "  状态结束  " + Short((EffectKind)e.Detail),
-                EventKind.Removed => to + "  解除状态  " + Short((EffectKind)e.Detail),
+                EventKind.Applied => to + "  获得状态  " + Short((EffectKind)e.Detail) + "  #" + e.Instance,
+                EventKind.Expired => to + "  状态结束  " + Short((EffectKind)e.Detail) + "  #" + e.Instance,
+                EventKind.Removed => to + "  解除状态  " + Short((EffectKind)e.Detail) + "  #" + e.Instance,
                 EventKind.Failed => who + "  效果未命中  " + to,
                 EventKind.Died => to + "  HP 归零",
                 EventKind.Revived => to + "  复活，恢复 " + e.Value + " HP",

@@ -15,24 +15,36 @@ namespace ScrapGo.Battle
             new InvalidOperationException(message + " at slot " + slot + " in powers " + string.Join(" -> ", callPath));
 
         // Active skills, specials and triggered powers all use the same ordered list.
-        private void Cast(Unit owner, Unit selected, Power power, char specialColor)
+        private void Cast(Unit owner, Unit selected, Power power, char specialColor, int charge = 1)
         {
             int parent = powerId, parentIndex = effectIndex;
             callPath.Add(power.Id);
             if (callPath.Count > 16) throw Limit("Trigger depth");
             powerId = power.Id;
-            for (int i = 0; i < power.Effects.Count; i++)
+            var effects = power.AtCharge(charge);
+            for (int i = 0; i < effects.Count; i++)
             {
                 effectIndex = i;
-                var e = power.Effects[i];
+                var e = effects[i];
                 // One use of an attack buff covers the whole damage function, including AoE.
                 var used = new List<Status>();
                 foreach (var target in Targets(owner, selected, e.Target))
                 {
                     if (++operations > 4096) throw Limit("Effect budget");
                     if (!target.Alive || (e.Tag != 0 && !target.Definition.Tags.Contains(e.Tag))) continue;
+                    if (e.Conditions.Count > 0 && !Matches(target.ActiveTraits(true), e.Conditions)) continue;
+                    if (e.Kind == RemoveStatus)
+                    {
+                        Dispel(owner, target, e);
+                        continue;
+                    }
                     int chance = e.Chance;
-                    if (e.Persistent && e.Negative && chance > 0)
+                    if (e.Kind == InstantDeath)
+                    {
+                        chance = DeathChance(owner, target, e);
+                        Log(EventKind.DeathCheck, owner, target, chance, e.Chance);
+                    }
+                    else if (e.Persistent && e.Negative && chance > 0)
                         chance = UseShield(target, DebuffImmunity) ? 0 :
                             Math.Clamp(chance - Modifier(target, DebuffResist, null), 0, Scale);
                     else if (e.Persistent && chance > 0 && chance < Scale)
@@ -44,7 +56,7 @@ namespace ScrapGo.Battle
                     }
                     if (e.Persistent)
                     {
-                        var status = new Status(state.NextStatus++, owner.Id, power, i);
+                        var status = new Status(state.NextStatus++, owner.Id, power, i, charge);
                         target.Buffs.Add(status);
                         Log(EventKind.Applied, owner, target, e.Value, (int)e.Kind, status.Id);
                         continue;
@@ -58,6 +70,9 @@ namespace ScrapGo.Battle
                             break;
                         case ForceInstantDeath:
                             Hurt(owner, target, target.Hp);
+                            break;
+                        case InstantDeath:
+                            LoseHealth(owner, target, target.Hp, false);
                             break;
                         case HPRecovery:
                             Heal(owner, target, e.Value);
@@ -75,7 +90,8 @@ namespace ScrapGo.Battle
                                     Remove(target, b, EventKind.Removed, owner);
                             break;
                         default:
-                            throw new InvalidOperationException("Unknown effect " + e.Kind);
+                            ExtendedEffect(owner, target, e, specialColor, used);
+                            break;
                     }
                 }
                 foreach (var buff in used) Consume(owner, buff);
@@ -149,7 +165,14 @@ namespace ScrapGo.Battle
 
         private void Heal(Unit source, Unit target, int baseAmount)
         {
-            long amount = ScaleBy(baseAmount, Scale + Modifier(target, HPRecoveryGain, null));
+            long amount = source.Has(HealGrant)
+                ? HealAmount(source, target, baseAmount, 1)
+                : ScaleBy(baseAmount, Scale + Modifier(target, HPRecoveryGain, null));
+            ApplyHeal(source, target, amount);
+        }
+
+        private void ApplyHeal(Unit source, Unit target, long amount)
+        {
             int delta = (int)Math.Min(target.Definition.MaxHp - target.Hp, amount);
             target.Hp += delta;
             Log(EventKind.Heal, source, target, delta, target.Hp);
@@ -203,7 +226,7 @@ namespace ScrapGo.Battle
         }
 
         private void Strike(Unit a, Unit b, char color, int rate, bool special, bool weak, bool critical,
-            List<Status> used = null, bool pierce = false)
+            List<Status> used = null, bool pierce = false, int correction = Scale, bool safe = false)
         {
             if (Avoided(a, b, used)) { Hurt(a, b, 0); return; }
             int defense = Modifier(b, Defense, null);
@@ -222,6 +245,7 @@ namespace ScrapGo.Battle
             amount = ScaleBy(amount, Scale + performance);
             if (special) amount = ScaleBy(amount, Scale + Modifier(a, NPDamage, used));
             if (critical) amount = ScaleBy(amount * 2, Scale + Modifier(a, CriticalDamage, used));
+            if (correction != Scale) amount = checked(amount * correction) / Scale;
             amount = Math.Max(0L, amount + Modifier(a, DamageDealtPlus, used) - Modifier(b, DamageReceivedMinus, null));
             if (amount > 0 && color != '-' && !special)
             {
@@ -234,7 +258,7 @@ namespace ScrapGo.Battle
                     ChangeStars(a, a, scaled / Scale + extra);
                 }
             }
-            Hurt(a, b, (int)Math.Min(b.Hp, amount));
+            Hurt(a, b, (int)Math.Min(b.Hp - (safe ? 1 : 0), amount));
         }
 
         private void Hurt(Unit a, Unit b, int amount)
@@ -248,6 +272,11 @@ namespace ScrapGo.Battle
                 Trigger(b, Timing.AfterDamage, a);
                 return;
             }
+            OnDeath(a, b);
+        }
+
+        private void OnDeath(Unit a, Unit b)
+        {
             Log(EventKind.Died, a, b);
             var guts = b.Buffs.FirstOrDefault(s => s.Effect.Kind == Guts);
             if (guts == null) return;

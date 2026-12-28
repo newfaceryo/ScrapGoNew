@@ -59,7 +59,7 @@ foreach ($resolution in @(@(1280,720), @(1440,900))) {
     $render = Start-ScrapGoCheck $player @('-batchmode','-screen-fullscreen','0','-screen-width',
         $resolution[0],'-screen-height',$resolution[1],'-scrapgoCheck') "window-$($resolution[0])"
     Confirm-ScrapGoCheck $render '^SCRAPGO_PLAYER_CHECK_OK A '
-    foreach ($frame in 'deal','plan','help','report','events','finish','host','invite','join','review') {
+    foreach ($frame in 'deal','plan','help','report','events','finish','host','invite','join','review','special','overcharge') {
         $size = "$($resolution[0])x$($resolution[1])"
         if (!(Select-String -LiteralPath $render.Log -Pattern "^SCRAPGO_FRAME $frame $size " -Quiet)) {
             throw "Missing $frame frame at $size"

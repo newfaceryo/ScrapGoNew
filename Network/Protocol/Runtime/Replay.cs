@@ -17,6 +17,14 @@ namespace ScrapGo.Protocol
 
         public static Duel Verify(IEnumerable<string> records, Func<uint, BattleState> create,
             Action<Duel> show = null)
+            => VerifyCore(records, create, null, show);
+
+        // Only the known practice presets are eligible. Never retry a failed turn under different rules.
+        public static Duel VerifyPractice(IEnumerable<string> records, Action<Duel> show = null)
+            => VerifyCore(records, Practice.Start, Practice.StartM2, show);
+
+        private static Duel VerifyCore(IEnumerable<string> records, Func<uint, BattleState> create,
+            Func<uint, BattleState> previous, Action<Duel> show)
         {
             using var input = records.GetEnumerator();
             Require(input.MoveNext(), "Missing replay header");
@@ -24,6 +32,7 @@ namespace ScrapGo.Protocol
             Require(header.Length == 3 && header[0] == "SGR1", "Unsupported replay format");
             uint seed = uint.Parse(header[1], NumberStyles.None, CultureInfo.InvariantCulture);
             var match = new Duel(create(seed));
+            if (previous != null && input.Current != Header(match, seed)) match = new Duel(previous(seed));
             Require(input.Current == Header(match, seed), "Wrong replay rules or initial state");
             while (input.MoveNext())
             {

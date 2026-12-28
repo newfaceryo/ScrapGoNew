@@ -1,0 +1,344 @@
+// Original fixtures for selected functions. @source lines are expanded only in a temporary directory.
+// Player-side targets, no passives, master, quest modifiers, substitutions, chain bonus or UI decisions.
+import 'dart:convert';
+import 'dart:math';
+
+// @source utils/battle_utils 15-17
+// @source utils/buff_utils 31-43
+// @source ../../models/gamedata/func 769-778
+
+abstract class Individuality {
+  // @source ../../models/gamedata/individuality 35-72
+  // @source ../../models/gamedata/individuality 82-93
+  // @source ../../models/gamedata/individuality 135-146
+}
+
+class DataVals {
+  final int? Value, Value2, Rate, Target, Correction, ParamAddMaxCount;
+  final List<int>? TargetList;
+  final Map<String,int> _vals;
+  DataVals({this.Value, this.Value2, this.Rate, this.Target, this.Correction, this.TargetList, this.ParamAddMaxCount,
+    Map<String,int> flags = const {}}) : _vals = flags;
+  T? _get<T>(String key) => _vals[key] as T?;
+  // @source ../../models/gamedata/vals 109-109
+  // @source ../../models/gamedata/vals 112-112
+  // @source ../../models/gamedata/vals 213-213
+  // @source ../../models/gamedata/vals 249-249
+  // @source ../../models/gamedata/vals 286-286
+  // @source ../../models/gamedata/vals 250-250
+  // @source ../../models/gamedata/vals 253-253
+  // @source ../../models/gamedata/vals 255-256
+  // @source ../../models/gamedata/vals 267-267
+  // @source ../../models/gamedata/vals 340-340
+  // @source ../../models/gamedata/vals 442-442
+  int? get SubstituteRate => null;
+  int? get SubstituteResist => null;
+}
+
+extension Bounds<T> on List<T> {
+  T? getOrNull(int i) => i >= 0 && i < length ? this[i] : null;
+}
+class NiceFunction {
+  final svals = [DataVals(Value: 100), DataVals(Value: 110)];
+  final svals2 = [DataVals(Value: 200), DataVals(Value: 220)];
+  final svals4 = [DataVals(Value: 400), DataVals(Value: 440)];
+  List<DataVals>? svals3, svals5;
+  // @source ../../models/gamedata/func 113-113
+  // @source functions/function_executor 649-655
+}
+
+enum FuncType { shortenBuffturn, extendBuffturn, shortenBuffcount, extendBuffcount,
+  gainHp, gainHpPer, lossHp, lossHpPer, lossHpSafe, lossHpPerSafe, damageValue, damageNpSafe }
+enum BuffAction { gainHp, giveGainHp, chagetd, donotRecovery, substituteAddState, grantSubstate,
+  toleranceSubstate, resistInstantdeath, nonresistInstantdeath, grantInstantdeath, avoidInstantdeath }
+class ConstData {
+  static const constants = (fullTdPoint: 10000,);
+}
+class BattleData {
+  static const kValidStarMax = 50;
+  int criticalStars = 0;
+  final nonnullPlayers = <BattleServantData>[], nonnullEnemies = <BattleServantData>[];
+  final options = (threshold: 1000,);
+  final bool isBattleWin = false;
+  dynamic get delegate => null;
+  void setFuncResult(int id, bool success) {}
+  Future<bool> canActivateFunction(int rate) async => rate >= options.threshold;
+}
+class Skill {
+  int chargeTurn;
+  Skill(this.chargeTurn);
+  // @source models/skill 67-75
+}
+enum BuffType { addIndividuality, subIndividuality, regular }
+class BuffData {
+  final int id;
+  final List<int> tags;
+  final DataVals vals;
+  final int param;
+  final ({BuffType type}) buff;
+  int logicTurn, count;
+  BuffData(this.id, this.tags, {bool locked = false, this.logicTurn = 6, this.count = 3,
+      BuffType type = BuffType.regular, this.param = 0})
+    : buff = (type: type), vals = DataVals(flags: {if (locked) 'UnSubState': 1});
+  bool get irremovable => vals.isUnSubState;
+  bool checkField() => true;
+  List<int> getTraits() => tags;
+}
+class BuffList {
+  List<BuffData> originalActiveList = [];
+  List<BuffData> get validBuffs => originalActiveList;
+  List<BuffData> getActiveList() => validBuffs;
+  void setActiveList(List<BuffData> next) => originalActiveList = next;
+}
+class BattleServantData {
+  final uniqueId = 1;
+  bool isPlayer = true;
+  int hp = 10000, maxHp = 10000, np = 10000, deathRate = 1000;
+  final skillInfoList = [Skill(3), Skill(0), Skill(0)];
+  final battleBuff = BuffList();
+  final Map<BuffAction, int> stats = {};
+  final List<int> tags = [];
+  final List<int> removed = [];
+  void postSubStateProcessing(List<BuffData> list) => removed.addAll(list.map((b) => b.id));
+  void procAccumulationDamage(int previous) {}
+  bool hasBuffNoProbabilityCheck(BuffAction action) => (stats[action] ?? 0) != 0;
+  Future<BuffData?> getBuff(BattleData b, BuffAction a) async => null;
+  Future<int> getBuffValue(BattleData b, BuffAction a, {Object? opponent, Object? card,
+      List<int>? addTraits}) async => stats[a] ?? 0;
+  List<int> getBasicSvtTraits() => tags;
+  // @source models/svt_entity 1165-1181
+  // @source models/svt_entity 1211-1247
+  // @source models/svt_entity 1248-1260
+  // @source models/svt_entity 1299-1324
+  void changeNP(int change) {
+    // Use the ScrapGo three-bar limit. These vectors do not cross Laplace's NP pity threshold.
+    np = (np + change).clamp(0, 30000);
+  }
+  Future<int> overcharge(BattleData battleData, int extraOverchargeLvl) async {
+    // @source models/svt_entity 1731-1741
+    return overchargeLvl;
+  }
+}
+
+// @source functions/skill_charge_turn 4-40
+}
+// @source functions/buff_turn_count 11-67
+class GainNp {
+  // @source functions/gain_np 28-44
+  // @source functions/gain_np 70-185
+// @source functions/gain_np_target_sum 7-49
+// Fixed amounts only. Omit the dialog to choose within an interval and action history.
+// @source functions/gain_hp 6-64
+// @source functions/gain_hp 70-70
+// @source functions/gain_hp 78-81
+}
+// No substitute skills, linked statuses or translated logging.
+// @source functions/sub_state 9-44
+// @source functions/sub_state 54-55
+}
+// @source functions/sub_state 70-73
+// @source functions/sub_state 85-131
+// @source functions/sub_state 144-146
+
+Future<int> death(BattleData battleData, BattleServantData activator,
+    BattleServantData target, DataVals dataVals) async {
+  BuffData? substituteInstantDeath;
+  Object? card;
+  // @source functions/instant_death 109-128
+  return activationRate.clamp(0, 1000);
+}
+
+int traitBonus(BattleData battleData, BattleServantData activator, BattleServantData target,
+    DataVals dataVals) {
+  final damageFunction = NiceFunction();
+  // @source functions/damage 97-97
+  // @source functions/damage 126-134
+  return specificAttackRate;
+}
+int hpBonus(BattleServantData activator, DataVals dataVals, bool checkHpRatioLow) {
+  final checkHpRatioHigh = !checkHpRatioLow, decideHp = activator.hp;
+  // @source functions/damage 89-95
+  return hpRatioDamageLow + hpRatioDamageHigh;
+}
+int safeDamage(BattleServantData target, int totalDamage) {
+  const funcType = FuncType.damageNpSafe;
+  // @source functions/damage 422-424
+  return totalDamage;
+}
+int buffBonus(BattleData battleData, BattleServantData activator,
+    BattleServantData target, DataVals dataVals, bool sum) {
+  final damageFunction = NiceFunction();
+  // @source functions/damage 97-97
+  if (sum) {
+    // @source functions/damage 109-124
+  } else {
+    // @source functions/damage 145-157
+  }
+  return specificAttackRate;
+}
+
+Future<void> main() async {
+  final b = BattleData();
+  final out = <String,List<List<int>>>{};
+  void add(String group, List<int> row) => (out[group] ??= []).add(row);
+  // NP, temporary boost, selected OC, level-two parameter (OC3 and OC5 absent).
+  for (final np in [10000, 19999, 20000, 29999, 30000]) {
+    for (final boost in [0, 1, 2, 5]) {
+      final u = BattleServantData()..np = np;
+      u.stats[BuffAction.chagetd] = boost;
+      final oc = await u.overcharge(b, 0);
+      add("Charge", [np, boost, oc, NiceFunction.getDataVals(NiceFunction(), 2, oc).Value!]);
+    }
+  }
+  // One intrinsic trait and one buff trait (zero means absent), two signed selectors, match.
+  for (final args in [[0,0,-4,0], [2,0,-4,0], [2,0,-2,0], [2,100,100,-2], [2,100,100,-4],
+                      [2,100,1,2], [2,100,3,4], [0,100,100,0], [1,0,0,0], [0,0,0,0]]) {
+    final ok = Individuality.checkSignedIndivPartialMatch(
+      self: args.take(2).where((x) => x != 0).toList(),
+      signedTarget: args.skip(2).where((x) => x != 0).toList());
+    add("Traits", [...args, ok ? 1 : 0]);
+  }
+  // Signed change, one-based slot (0 means all), three remaining cooldowns before round end.
+  for (final delta in [-4, -1, 2, 999]) {
+    for (final slot in [0, 1, 2, 3]) {
+      final u = BattleServantData();
+      final v = DataVals(Value: delta.abs(), Value2: slot);
+      (delta > 0 ? SkillChargeTurn.extendSkill : SkillChargeTurn.shortenSkill)(b, v, [u]);
+      add("Cooldown", [delta, slot, ...u.skillInfoList.map((s) => s.chargeTurn)]);
+    }
+  }
+  // Current NP, per-mille delta, new NP.
+  for (final np in [12345, 25999, 30000]) {
+    for (final d in [-1500, -333, 175, 1000]) {
+      final u = BattleServantData()..np = np;
+      GainNp.gainMultiplyNp(b, DataVals(Value: d.abs()), [u], isNegative: d < 0);
+      add("Np", [np, d, u.np]);
+    }
+  }
+  // Maximum HP, per-mille heal, grant and receive deltas, resulting HP (initial HP = 1).
+  for (final x in [[10000,125,0,0], [5003,123,150,300], [9009,805,-150,100],
+                   [10001,500,500,500], [9999,123,0,-1000]]) {
+    final u = BattleServantData()..hp = 1..maxHp = x[0];
+    u.stats[BuffAction.giveGainHp] = 1000 + x[2];
+    u.stats[BuffAction.gainHp] = 1000 + x[3];
+    await GainHP.gainHP(b, DataVals(Value: x[1]), u, [u], FuncType.gainHpPer);
+    add("Healing", [...x, u.hp]);
+  }
+  // Absolute/percent, safe flag, loss parameter, HP normalized to ScrapGo's zero floor.
+  for (final f in [FuncType.lossHp, FuncType.lossHpSafe, FuncType.lossHpPer, FuncType.lossHpPerSafe]) {
+    for (final d in [333, 13000]) {
+      final u = BattleServantData()..hp = 5001..maxHp = 5001;
+      await GainHP.lossHP(b, DataVals(Value: d), u, [u], f);
+      add("Loss", [GainHP.percentFuncTypes.contains(f) ? 1 : 0, GainHP.lethalFuncTypes.contains(f) ? 0 : 1,
+        d, max(0, u.hp)]);
+    }
+  }
+  // Turns/count, delta, allow removal, ignore locked, normalized duration or uses. Start at 3.
+  for (final turns in [0, 1]) {
+    for (final d in [-5, -1, 2]) {
+      for (final mode in [0, 1, 2]) {
+        final u = BattleServantData(), buff = BuffData(1, [100], locked: true);
+        u.battleBuff.originalActiveList.add(buff);
+        final v = DataVals(Value: d.abs(), TargetList: [100, -101],
+          flags: {if (mode == 1) 'AllowRemoveBuff': 0, if (mode == 2) 'IgnoreIndivUnreleaseable': 1});
+        final f = turns == 1 ? (d < 0 ? FuncType.shortenBuffturn : FuncType.extendBuffturn)
+            : (d < 0 ? FuncType.shortenBuffcount : FuncType.extendBuffcount);
+        BuffTurnCount.changeBuffValue(b, f, v, [u]);
+        add("Duration", [turns, d, mode == 1 ? 1 : 0, mode == 2 ? 1 : 0,
+            turns == 1 ? (buff.logicTurn + 1) ~/ 2 : buff.count]);
+      }
+    }
+  }
+  // Signed limit, force, grant, resist, followed by the ids removed in order.
+  for (final x in [[0,0,0,0], [1,0,0,0], [-1,0,0,0], [2,1,0,0], [0,1,0,1000],
+                   [0,0,0,1000], [-1,0,1000,1000]]) {
+    final u = BattleServantData();
+    u.battleBuff.originalActiveList.addAll([BuffData(1,[100]), BuffData(2,[100,101]),
+      BuffData(3,[100],locked:true), BuffData(4,[100])]);
+    u.stats[BuffAction.grantSubstate] = x[2];
+    u.stats[BuffAction.toleranceSubstate] = x[3];
+    final v = DataVals(Value: x[0] == 0 ? null : max(x[0],0), Value2: x[0] == 0 ? null : max(-x[0],0),
+        flags: {if (x[1] == 1) 'ForceSubState': 1});
+    await SubState.subState(b, [100,-101], v, u, [u]);
+    add("Dispel", [...x, ...u.removed]);
+  }
+  // Function rate, death rate, grant, resist, non-resist, ignore base, effective per-mille chance.
+  for (final x in [[1000,500,0,0,0,0], [2000,250,500,0,0,0], [500,0,0,0,0,1], [300,700,0,150,50,0],
+                   [1000,800,0,1400,0,0], [5000,1000,0,0,0,0], [555,333,45,123,10,0]]) {
+    final u = BattleServantData()..deathRate = x[1];
+    u.stats[BuffAction.grantInstantdeath] = x[2];
+    u.stats[BuffAction.resistInstantdeath] = x[3];
+    u.stats[BuffAction.nonresistInstantdeath] = x[4];
+    final v = DataVals(Rate: x[0], flags: {'IgnoreDeathRate': x[5]});
+    add("Death", [...x, await death(b, u, u, v)]);
+  }
+  // Intrinsic trait, signed target, effective correction.
+  for (final t in [2, -2, 3, -3]) {
+    final u = BattleServantData()..tags.add(2);
+    add("Specific", [2,t,traitBonus(b,u,u,DataVals(Target:t, Correction:1450))]);
+  }
+  // Current HP, missing/current mode, additional per-mille damage. Base HP = 10000.
+  for (final hp in [1, 1250, 3333, 7500, 10000]) {
+    final u = BattleServantData()..hp = hp;
+    for (final low in [0,1]) {
+      add("Ratio", [hp, low, hpBonus(u, DataVals(Target: 1200), low == 1)]);
+    }
+  }
+  for (final hp in [1, 999, 1000, 1001]) {
+    add("Safe", [hp, safeDamage(BattleServantData()..hp = hp, 1000)]);
+  }
+  // Six tag-2 actors. A1 has two matching statuses, one locked, and a duplicate granted trait.
+  for (final suppress in [0, 1]) {
+    final board = BattleData();
+    for (final player in [true,false]) {
+      for (int i = 0; i < 3; ++i) {
+        final u = BattleServantData()..isPlayer = player..tags.add(2);
+        (player ? board.nonnullPlayers : board.nonnullEnemies).add(u);
+      }
+    }
+    final a = board.nonnullPlayers.first, other = board.nonnullEnemies.first;
+    a.battleBuff.originalActiveList.addAll([BuffData(1,[100]), BuffData(2,[100,101],locked:true),
+      BuffData(3,[],type:BuffType.addIndividuality,param:2),
+      if (suppress == 1) BuffData(4,[],type:BuffType.subIndividuality,param:2)]);
+    // Suppression, method, count scope, NP delta.
+    for (final mode in [0,1,2]) {
+      for (int scope = 0; scope <= (mode == 0 ? 0 : 4); ++scope) {
+        final v = DataVals(Value: 123, Value2: scope);
+        a.np = 0;
+        if (mode == 0) {
+          GainNp.gainNpPerBuffIndividual(board, v, [a], [2,100]);
+        } else if (mode == 1) {
+          GainNp.gainNpPerIndividual(board, v, a, [a], [2,100]);
+        } else {
+          GainNpTargetSum.gainNpTargetSum(board, v, [a], [2,100]);
+        }
+        add("CountNp", [suppress, mode, scope, a.np]);
+      }
+    }
+    // Suppression, count defender, cap, skip locked, correction.
+    for (final recipient in [0,1]) {
+      for (final limit in [0,2]) {
+        for (final skip in [0,1]) {
+          final v = DataVals(Target:recipient, TargetList:[2,100], Correction:150, Value2:1100,
+              ParamAddMaxCount:limit, flags:{'IgnoreIndivUnreleaseable':skip});
+          add("CountDamage",[suppress,recipient,limit,skip,buffBonus(board,a,other,v,true)]);
+        }
+      }
+    }
+    // Suppression, intrinsic or status-only, signed filter, correction.
+    for (final status in [0,1]) {
+      for (final id in [2,100,-101]) {
+        final v = DataVals(Target:id,Correction:1450);
+        final c = status == 1 ? buffBonus(board,other,a,v,false) : traitBonus(board,other,a,v);
+        add("TraitSource",[suppress,status,id,c]);
+      }
+    }
+  }
+  for (final n in [0,1,14,50]) {
+    final u = BattleServantData()..np = 0;
+    b.criticalStars = n;
+    GainNp.gainNpCriticalStarSum(b,DataVals(Value: 50,Value2: 12),[u]);
+    add("StarNp",[n,u.np]);
+  }
+  print(jsonEncode(out));
+}
