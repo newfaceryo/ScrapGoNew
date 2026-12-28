@@ -1,0 +1,41 @@
+{
+  "format": "scrapgo-v1",
+  "fighters": [
+    {"id": 1, "hp": 4900, "attack": 5550, "cards": "RBRGG", "color": "R", "special": 14, "skills": [11,12,13], "tags": [1]},
+    {"id": 2, "hp": 5200, "attack": 4650, "cards": "BBGGR", "color": "B", "special": 24, "skills": [21,22,23], "tags": [2]},
+    {"id": 3, "hp": 5600, "attack": 4250, "cards": "GGRBR", "color": "G", "special": 34, "skills": [31,32,33], "tags": [1]},
+    {"id": 4, "hp": 5400, "attack": 4900, "cards": "GBRBR", "color": "G", "special": 44, "skills": [41,42,43], "tags": [2]},
+    {"id": 5, "hp": 5100, "attack": 5200, "cards": "RRBGG", "color": "R", "special": 54, "skills": [51,52,53], "tags": [1]},
+    {"id": 6, "hp": 5200, "attack": 4800, "cards": "BGBRR", "color": "B", "special": 64, "skills": [61,62,63], "tags": [2]}
+  ],
+  "powers": [
+    {"nice": {"id": 11, "coolDown": [4,3], "functions": [{"funcType": "addState", "funcTargetType": "ptAll", "funcTargetTeam": "playerAndEnemy", "svals": [{"Value": 110, "Turn": 2, "Count": -1, "Rate": 1000},{"Value": 150, "Turn": 2, "Count": -1, "Rate": 1000}], "buffs": [{"type": "upAtk"}]},{"funcType": "gainStar", "funcTargetType": "self", "funcTargetTeam": "playerAndEnemy", "svals": [{"Value": 3},{"Value": 5}], "buffs": []}]}, "level": 2},
+    {"id": 12, "cooldown": 3, "effects": [{"kind": "BusterPerformance", "target": "Ally", "value": 3500, "turns": 2}]},
+    {"id": 13, "cooldown": 5, "effects": [{"kind": "NPSeal", "target": "Enemy", "value": 0, "turns": 1, "chance": 7500}]},
+    {"id": 14, "cooldown": 0, "effects": [{"kind": "ImmediateHurt", "target": "Enemy", "value": 32000},{"kind": "Defense", "target": "Enemy", "value": -1200, "turns": 2}]},
+    {"id": 21, "cooldown": 3, "effects": [{"kind": "HPRecovery", "target": "Ally", "value": 850},{"kind": "DebuffCleanse", "target": "Ally"}]},
+    {"id": 22, "cooldown": 4, "effects": [{"kind": "NPGain", "target": "Allies", "value": 3000, "turns": 3}]},
+    {"id": 23, "cooldown": 5, "effects": [{"kind": "Guts", "target": "Self", "value": 650, "turns": 3, "uses": 1},{"kind": "Trigger", "target": "Self", "value": 25, "turns": 3, "when": "Revived", "uses": 1}]},
+    {"id": 24, "cooldown": 0, "effects": [{"kind": "ImmediateHurt", "target": "Enemies", "value": 14500},{"kind": "ArtsCorrection", "target": "Enemies", "value": 1800, "turns": 2}]},
+    {"id": 25, "cooldown": 0, "effects": [{"kind": "DebuffCleanse", "target": "Self"},{"kind": "NPCharge", "target": "Self", "value": 4600},{"kind": "NPDamage", "target": "Self", "value": 2500, "turns": 3}]},
+    {"id": 31, "cooldown": 4, "effects": [{"kind": "Defense", "target": "Allies", "value": 1600, "turns": 2}]},
+    {"id": 32, "cooldown": 4, "effects": [{"kind": "Trigger", "target": "Self", "value": 35, "turns": 3, "when": "BeforeAttack", "uses": 2, "color": "G"}]},
+    {"id": 33, "cooldown": 5, "effects": [{"kind": "NPCharge", "target": "Ally", "value": 3800}]},
+    {"id": 34, "cooldown": 0, "effects": [{"kind": "ImmediateHurt", "target": "Enemy", "value": 27000},{"kind": "StarGen2", "target": "Self", "value": 11}]},
+    {"id": 35, "cooldown": 0, "effects": [{"kind": "QuickCorrection", "target": "Enemy", "value": 2200, "turns": 2}]},
+    {"id": 41, "cooldown": 3, "effects": [{"kind": "DebuffResist", "target": "Ally", "value": 5000, "turns": 2},{"kind": "HPRecovery", "target": "Ally", "value": 550}]},
+    {"id": 42, "cooldown": 4, "effects": [{"kind": "NPCharge", "target": "Enemy", "value": -2500},{"kind": "NPCharge", "target": "Self", "value": 2000}]},
+    {"id": 43, "cooldown": 4, "effects": [{"kind": "Trigger", "target": "Self", "value": 45, "turns": 3, "when": "AfterDamage", "uses": 2}]},
+    {"id": 44, "cooldown": 0, "effects": [{"kind": "ImmediateHurt", "target": "Enemy", "value": 29000},{"kind": "Stun", "target": "Enemy", "value": 0, "turns": 1, "chance": 5000}]},
+    {"id": 45, "cooldown": 0, "effects": [{"kind": "Defense", "target": "Self", "value": 1200, "turns": 2},{"kind": "NPCharge", "target": "Self", "value": 1200}]},
+    {"id": 51, "cooldown": 3, "effects": [{"kind": "NPDamage", "target": "Allies", "value": 1500, "turns": 2}]},
+    {"id": 52, "cooldown": 4, "effects": [{"kind": "BuffRemoval", "target": "Enemy"},{"kind": "Attack", "target": "Enemy", "value": -1500, "turns": 2}]},
+    {"id": 53, "cooldown": 5, "effects": [{"kind": "Guts", "target": "Ally", "value": 700, "turns": 3, "uses": 1}]},
+    {"id": 54, "cooldown": 0, "effects": [{"kind": "BusterPerformance", "target": "Self", "value": 1500, "turns": 1},{"kind": "ImmediateHurt", "target": "Enemies", "value": 14000}]},
+    {"id": 61, "cooldown": 4, "effects": [{"kind": "Attack", "target": "Allies", "value": 1100, "turns": 2},{"kind": "Defense", "target": "Allies", "value": 800, "turns": 2}]},
+    {"id": 62, "cooldown": 3, "effects": [{"kind": "DebuffCleanse", "target": "Allies"},{"kind": "HPRecovery", "target": "Allies", "value": 350},{"kind": "HPRecovery", "target": "Allies", "value": 150, "tag": 2}]},
+    {"id": 63, "cooldown": 4, "effects": [{"kind": "Trigger", "target": "Self", "value": 65, "turns": 2, "when": "MainEnd", "uses": 2}]},
+    {"id": 64, "cooldown": 0, "effects": [{"kind": "ImmediateHurt", "target": "Enemy", "value": 30500},{"kind": "NPCharge", "target": "Self", "value": 1800}]},
+    {"id": 65, "cooldown": 0, "effects": [{"kind": "HPRecovery", "target": "Allies", "value": 180},{"kind": "StarGen2", "target": "Self", "value": 6}]}
+  ]
+}

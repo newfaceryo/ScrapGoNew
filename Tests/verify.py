@@ -8,6 +8,7 @@ import tempfile
 import threading
 import queue
 import secrets
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Artifacts" / "bin" / "ScrapGo.Probe" / "Release"
@@ -65,6 +66,8 @@ def run_group(work, title, host, clients, reference, plans=None):
 
 
 def main():
+    sp.run([sys.executable, "-B", "Tests/content_cases.py"], cwd=ROOT, check=True)
+    sp.run([sys.executable, "-B", "Tools/Content/build_rules.py", "--check"], cwd=ROOT, check=True)
     sp.run(["dotnet", "build", "ScrapGo.sln", "-c", "Release", "-m:1",
             "-p:UseSharedCompilation=false", "-nodeReuse:false", "--nologo"],
            cwd=ROOT, env=ENV, creationflags=FLAGS, check=True)
@@ -109,6 +112,31 @@ def main():
         if dynamic == reference:
             raise RuntimeError("Changed inputs did not change the transcript")
         run_group(work, "replay independent moves", [*b, "listen"], [[*a, "join"]], dynamic, plans)
+        replay = work / "sample.sgr"
+        def output(cmd, *args):
+            return sp.check_output([*cmd, *args], cwd=work, env=ENV, timeout=20,
+                                   creationflags=FLAGS, encoding="utf-8-sig").strip().splitlines()[-1]
+        duel = output(dotnet, "demo", replay.name)
+        turns = replay.read_text(encoding="utf-8").splitlines()
+        if len(turns) < 5 or not duel.startswith("OK ") or not turns[-1].endswith(duel[3:]):
+            raise RuntimeError("No complete multi-round recording")
+        for name, cmd in runtime.items():
+            if output(cmd, "replay", replay.name) != duel or output(cmd, "arena") != duel:
+                raise RuntimeError("Divergent stateful match on " + name)
+            print("PASS replay", name, len(turns)-1, "rounds", duel)
+        bad = work / "bad.sgr"
+        for case in (turns[:-1], [*turns, turns[-1]], [turns[0], turns[2], *turns[1:]],
+                     [turns[0][:-2] + "xx", *turns[1:]], [*turns[:-1], turns[-1][:-1] + "!"]):
+            bad.write_text("\n".join(case), encoding="utf-8")
+            rejected = sp.run([*dotnet, "replay", bad.name], cwd=work, env=ENV, timeout=10,
+                              creationflags=FLAGS, capture_output=True)
+            if rejected.returncode == 0:
+                raise RuntimeError("Corrupt or incomplete replay accepted")
+        print("PASS rejected 5 invalid recordings")
+        run_group(work, "battle room + two clients", [*dotnet, "duel-server"],
+                  [[*a, "duel-client"], [*b, "duel-client"]], duel)
+        run_group(work, "battle peers", [*a, "duel-listen"], [[*b, "duel-join"]], duel)
+        run_group(work, "battle peers, roles swapped", [*b, "duel-listen"], [[*a, "duel-join"]], duel)
 
 
 if __name__ == "__main__":

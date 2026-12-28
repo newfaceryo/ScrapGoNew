@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ScrapGo.Battle
 {
-    // Pure action scheduling. All actors are alive and unsealed in this experiment.
+    // Both the schedule fixtures and the stateful engine use this slot ordering.
     public enum Seat { Both, A, B }
     public enum ActionKind { Draw, Strike, Prepare, Release, Extra }
 
@@ -40,22 +40,24 @@ namespace ScrapGo.Battle
     public static class Clash
     {
         public const int Slots = 6;
-        private readonly struct Step
+        internal readonly struct Step
         {
             public readonly char Color;
             public readonly ActionKind Kind;
+            public readonly int Index;
             public readonly bool Weak;
-            public Step(char color, ActionKind kind, bool weak = false)
+            public Step(char color, ActionKind kind, int index, bool weak = false)
             {
                 Color = color;
                 Kind = kind;
+                Index = index;
                 Weak = weak;
             }
         }
 
         // A normal input is a hand index, not a color or caller-supplied weakness flag.
         // One special consumes two adjacent slots. The caller cannot skip preparation.
-        private static Step[] Expand(Hand hand, string plan)
+        internal static Step[] Expand(Hand hand, string plan)
         {
             if (plan == null || plan.Length < 3 || plan.Length > Slots)
                 throw new ArgumentException("Bad plan length");
@@ -70,7 +72,7 @@ namespace ScrapGo.Battle
                 {
                     int index = c - '0';
                     if (++counts[index] > 2) throw new ArgumentException("Third use of a card");
-                    steps[used++] = new Step(hand.Normal[index], ActionKind.Strike, counts[index] == 2);
+                    steps[used++] = new Step(hand.Normal[index], ActionKind.Strike, index, counts[index] == 2);
                 }
                 else if (c >= 'X' && c <= 'Z')
                 {
@@ -79,8 +81,8 @@ namespace ScrapGo.Battle
                     if (used + 2 > Slots || color == '-' || (specials & (1 << index)) != 0)
                         throw new ArgumentException("Invalid special");
                     specials |= 1 << index;
-                    steps[used++] = new Step(color, ActionKind.Prepare);
-                    steps[used++] = new Step(color, ActionKind.Release);
+                    steps[used++] = new Step(color, ActionKind.Prepare, index);
+                    steps[used++] = new Step(color, ActionKind.Release, index);
                 }
                 else throw new ArgumentException("Unknown card");
             }
@@ -103,39 +105,49 @@ namespace ScrapGo.Battle
             var left = Expand(a, planA);
             var right = Expand(b, planB);
             var output = new List<BattleAction>(Slots + 2);
-            int streak = 0;
-            Seat last = Seat.Both;
+            var streak = new Streak();
             for (int i = 0; i < Slots; i++)
             {
                 var x = left[i];
                 var y = right[i];
-                var winner = Compare(x.Color, y.Color);
+                streak.Schedule(i, x, y, Compare(x.Color, y.Color), output.Add);
+            }
+            return output.ToArray();
+        }
+
+        internal sealed class Streak
+        {
+            private int streak;
+            private Seat last;
+
+            // Emit one candidate at a time. Its effects may invalidate the next one.
+            internal void Schedule(int i, Step x, Step y, Seat winner, Action<BattleAction> emit)
+            {
                 if (winner == Seat.Both)
                 {
                     bool castA = x.Kind == ActionKind.Release;
                     bool castB = y.Kind == ActionKind.Release;
-                    if (castA) output.Add(new BattleAction(i, Seat.A, ActionKind.Release));
-                    if (castB) output.Add(new BattleAction(i, Seat.B, ActionKind.Release));
-                    if (!castA && !castB) output.Add(new BattleAction(i, Seat.Both, ActionKind.Draw));
+                    if (castA) emit(new BattleAction(i, Seat.A, ActionKind.Release));
+                    if (castB) emit(new BattleAction(i, Seat.B, ActionKind.Release));
+                    if (!castA && !castB) emit(new BattleAction(i, Seat.Both, ActionKind.Draw));
                     last = Seat.Both;
                     streak = 0;
-                    continue;
+                    return;
                 }
                 var first = winner == Seat.A ? x : y;
                 var second = winner == Seat.A ? y : x;
                 var loser = winner == Seat.A ? Seat.B : Seat.A;
-                output.Add(new BattleAction(i, winner, first.Kind, first.Weak));
+                emit(new BattleAction(i, winner, first.Kind, first.Weak));
                 if (second.Kind == ActionKind.Release)
-                    output.Add(new BattleAction(i, loser, ActionKind.Release));
+                    emit(new BattleAction(i, loser, ActionKind.Release));
                 streak = last == winner ? streak + 1 : 1;
                 last = winner;
                 if (streak >= 3 && first.Kind != ActionKind.Prepare)
                 {
-                    output.Add(new BattleAction(i, winner, ActionKind.Extra));
+                    emit(new BattleAction(i, winner, ActionKind.Extra));
                     streak = 0;
                 }
             }
-            return output.ToArray();
         }
     }
 }

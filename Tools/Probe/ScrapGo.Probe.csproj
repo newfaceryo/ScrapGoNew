@@ -8,5 +8,6 @@
     <ProjectReference Include="../../Server/ScrapGo.Server.csproj" />
     <ProjectReference Include="../../Network/Protocol/ScrapGo.Protocol.csproj" />
     <Compile Include="../../Tests/Cases/*.cs" Link="Cases/%(Filename)%(Extension)" />
+    <Compile Include="../../Client/Assets/ScrapGo/LocalPeer.cs" Link="Cases/LocalPeer.cs" />
   </ItemGroup>
 </Project>

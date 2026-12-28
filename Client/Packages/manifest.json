@@ -2,6 +2,8 @@
   "dependencies": {
     "com.scrapgo.battle": "file:../../Battle/Core",
     "com.scrapgo.protocol": "file:../../Network/Protocol",
+    "com.unity.ugui": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0"
   }
 }

@@ -6,23 +6,27 @@ namespace ScrapGo.Server
 {
     public static class Room
     {
-        public static string Run(IRoundChannel a, IRoundChannel b, IReadOnlyList<RoundSetup> rounds)
+        public static string Run(IRoundChannel a, IRoundChannel b, IReadOnlyList<RoundSetup> rounds) =>
+            Run(a, b, new Schedule(rounds));
+
+        public static string Run(IRoundChannel a, IRoundChannel b, Match match)
         {
-            string chain = Start(rounds);
-            a.Send("START A " + chain);
-            b.Send("START B " + chain);
-            for (int i = 0; i < rounds.Count; i++)
+            a.Send("START A " + match.Digest);
+            b.Send("START B " + match.Digest);
+            while (!match.Finished)
             {
+                int i = match.Index;
                 var left = a.Receive($"PLAN{i}", 1)[1];
                 var right = b.Receive($"PLAN{i}", 1)[1];
-                chain = Advance(chain, i, rounds[i], left, right);
-                string report = $"RESULT{i} {left} {right} {chain}";
+                var next = match.Advance(left, right);
+                string report = $"RESULT{i} {left} {right} {next.Digest}";
                 a.Send(report);
                 b.Send(report);
-                Require(a.Receive($"ACK{i}", 1)[1] == chain && b.Receive($"ACK{i}", 1)[1] == chain,
+                Require(a.Receive($"ACK{i}", 1)[1] == next.Digest && b.Receive($"ACK{i}", 1)[1] == next.Digest,
                     "Server and client results differ");
+                match = next;
             }
-            return chain;
+            return match.Digest;
         }
     }
 }

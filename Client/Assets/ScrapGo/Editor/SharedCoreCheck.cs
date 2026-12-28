@@ -18,7 +18,12 @@ namespace ScrapGo.Editor
             var actual = string.Join(",", events.Select(Session.Encode));
             if (actual != expected)
                 throw new InvalidOperationException("ScrapGo schedule mismatch: " + actual);
-            Debug.Log("SCRAPGO_EDITOR_CHECK_OK " + actual);
+            var match = new Duel(Practice.Start());
+            while (!match.Finished)
+                match = match.Play(Practice.Choose(match.State, Seat.A), Practice.Choose(match.State, Seat.B));
+            if (!Session.IsDigest(match.Digest) || match.Index < 1)
+                throw new InvalidOperationException("No complete battle");
+            Debug.Log("SCRAPGO_EDITOR_CHECK_OK " + actual + " " + match.Index + " " + match.Digest);
         }
     }
 }

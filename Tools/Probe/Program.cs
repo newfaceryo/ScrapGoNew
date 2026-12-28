@@ -30,12 +30,29 @@ namespace ScrapGo.Probe
 
         private static string Run(string[] args)
         {
+            if (args[0] == "arena" || args[0] == "demo" || args[0] == "play" || args[0] == "replay")
+            {
+                Check(args.Length <= 2 && (args[0] != "replay" || args.Length == 2), "Expected replay file");
+                return Showcase.Run(args[0], args.Length == 2 ? args[1] : null);
+            }
             if (args[0] == "test")
             {
                 SelfTest();
+                BattleCases.Run();
+                EffectCases.Run();
+                InvariantCases.Run();
+                LocalPeerCases.Run();
                 return Reference();
             }
-            if (args[0] == "listen" || args[0] == "server")
+            bool interactive = args[0] == "host" || args[0] == "connect";
+            bool duel = args[0].StartsWith("duel-", StringComparison.Ordinal) || interactive;
+            string mode = interactive ? (args[0] == "host" ? "listen" : "join") :
+                duel ? args[0].Substring(5) : args[0];
+            Match match = duel ? new Duel(Practice.Start()) : new Schedule(Rounds);
+            Func<Match, Seat, string> choose = interactive ? Showcase.Play :
+                duel ? Showcase.Choose : (m, seat) => Choose(m.Index, seat);
+            Action<Match> report = interactive ? Showcase.Report : null;
+            if (mode == "listen" || mode == "server")
             {
                 var listener = new TcpListener(IPAddress.Loopback, 0);
                 listener.Start(2);
@@ -43,24 +60,25 @@ namespace ScrapGo.Probe
                 {
                     Console.WriteLine("PORT " + ((IPEndPoint)listener.LocalEndpoint).Port);
                     Console.Out.Flush();
-                    using var a = new Wire(listener.AcceptTcpClient());
-                    if (args[0] == "listen") return PlayerSession.Peer(a, true, Rounds, Choose);
+                    using var a = new Wire(listener.AcceptTcpClient(), interactive);
+                    if (mode == "listen") return PlayerSession.Peer(a, true, match, choose, report);
                     using var b = new Wire(listener.AcceptTcpClient());
-                    return Room.Run(a, b, Rounds);
+                    return Room.Run(a, b, match);
                 }
                 finally { listener.Stop(); }
             }
-            Check(args[0] == "join" || args[0] == "client", "Invalid mode");
-            using var wire = new Wire(new TcpClient("127.0.0.1", int.Parse(args[1])));
-            return args[0] == "join" ? PlayerSession.Peer(wire, false, Rounds, Choose) : PlayerSession.Online(wire, Rounds, Choose);
+            Check((mode == "join" || mode == "client") && args.Length == 2, "Expected join/client and port");
+            using var wire = new Wire(new TcpClient("127.0.0.1", int.Parse(args[1])), interactive);
+            return mode == "join" ? PlayerSession.Peer(wire, false, match, choose, report) :
+                PlayerSession.Online(wire, match, choose, report);
         }
 
         static int Main(string[] args)
         {
             try
             {
-                if (args.Length == 0 || ((args[0] == "client" || args[0] == "join") && args.Length != 2))
-                    throw new ArgumentException("Expected test, server, client <port>, listen or join <port>");
+                if (args.Length == 0)
+                    throw new ArgumentException("Use test | demo [file] | replay <file> | play [file] | host | connect <port>");
                 string result = Run(args);
                 Console.WriteLine("OK " + result);
                 return 0;

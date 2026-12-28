@@ -1,6 +1,6 @@
 # ScrapGo 游戏与架构设计
 
-**设计稿 0.1　｜　双人同时出牌的队伍对战　｜　PC 优先验证**
+**原型 0.2　｜　双人同时出牌的队伍对战　｜　Windows 可试玩**
 
 [工程入口](../README.md) · [战斗规则](Battle.md) · [联机协议](Network.md) · [技能与美术](../Content/README.md) · [迁移依据](Legacy.md) · [验收计划](Roadmap.md)
 
@@ -10,7 +10,7 @@
 
 玩家需要判断对方愿意在哪一格承担风险。例如，对方把两格留给宝具，我方可以用克制色争取先打。如果这一击没能阻止释放，对方仍有出手机会。这个取舍决定了引擎必须在每次攻击后更新局面，再判断下一步。
 
-**首个可玩目标**是两人用固定的三人队，完成选牌、锁定、揭晓、演出、下一轮和终局。先用占位资源。完整的替补阵容、公开匹配、排名、账号和长期养成不阻塞第一次试玩。
+**当前原型**用固定两支三人队，支持人机练习和本机两个客户端直连。选牌、锁定、揭晓、战报、继续和终局已经贯通。界面用文字和图形表示出牌与结果，暂未接角色动画。替补、跨设备邀请、公开匹配和账号仍在后续计划内。
 
 ## 2. 已定方向和暂定选择
 
@@ -33,18 +33,18 @@ flowchart TB
   S --> N
   N --> B["ScrapGo.Battle"]
   U --> B
-  T["离线配置工具 · 规划"] -.-> D["带版本的规则包 · 规划"]
+  T["Python 离线配置工具"] -.-> D["生成的 Pilot.g.cs"]
   D -.-> B
 ```
 
-实线表示源码引用，虚线表示规划中的数据流。客户端工程通过本地包引用源码，命令行与房间服务通过项目引用构建相同文件。Unity、团结生成的项目文件不加入根解决方案。构建中间文件放在根目录的 `Artifacts/`，避免编辑器把编译结果当成第二份插件导入。
+实线表示源码引用，虚线表示构建前的数据转换。客户端工程通过本地包引用源码，命令行与房间服务通过项目引用构建相同文件。Unity、团结生成的项目文件不加入根解决方案。构建中间文件放在根目录的 `Artifacts/`，避免编辑器把编译结果当成第二份插件导入。
 
 | 模块 | 当前入口 | 边界 |
 | --- | --- | --- |
-| 战斗 | [Clash.Resolve](../Battle/Core/Runtime/Clash.cs) | 输入双方手牌和指令，返回按顺序排列的行动。禁止访问引擎、套接字、系统时间和全局局面。 |
+| 战斗 | [BattleEngine.Resolve](../Battle/Core/Runtime/BattleEngine.cs) · [Effects](../Battle/Core/Runtime/Effects.cs) | 验证整轮计划，复制局面，执行行动，产生事件与下一局面。无引擎、网络和全局可变状态。 |
 | 协议 | [PlayerSession](../Network/Protocol/Runtime/PlayerSession.cs) · [Session](../Network/Protocol/Runtime/Session.cs) | 指令交换、承诺与揭晓、对账。传输由外部提供。 |
 | 服务端 | [Room.Run](../Server/Rooms/Room.cs) | 一局的两席，收齐计划后统一执行，再把两份指令与摘要交给客户端复算。 |
-| 客户端 | [SharedCoreCheck](../Client/Assets/ScrapGo/Editor/SharedCoreCheck.cs) | 当前提供编辑器级检查。后续实现输入、演出、音画和平台接入。 |
+| 客户端 | [MatchTable](../Client/Assets/ScrapGo/MatchTable.cs) · [LocalPeer](../Client/Assets/ScrapGo/LocalPeer.cs) | 画布输入、计划编辑、战报与同机联机。后台线程等对方，确认后由主线程显示新局面。 |
 | 测试 | [Examples](../Tests/Cases/Examples.cs) · [verify.py](../Tests/verify.py) | 自动验证规则、跨运行时与连接模式。用例和测试传输不进入客户端发布包。 |
 
 ## 4. 一套规则如何承载不同模式
@@ -61,16 +61,15 @@ flowchart TB
 
 同一进程可以把两份测试输入、录像或机器人决定传入核心。这让新增技能可以在命令行下调试。原型验证器自带几组输入，不依赖玩家账号、外部 API 和旧工程。
 
-## 5. 从行动序列扩展到完整战斗
+## 5. 从出牌到对账
 
-目前的 `Clash.Resolve` 只解决按槽调度。所有已配置的行动者都被视为存活、可行动且能释放对应宝具。接入 HP、Buff 和死亡后，必须把每格判定与每次效果执行交替进行。详细顺序见[战斗规则](Battle.md)。
+保留 `Clash.Resolve` 作为无状态的历史顺序检查。连续对战走 [Duel.Play](../Network/Protocol/Runtime/Match.cs) 和 `BattleEngine.Resolve`。两种入口共用同一个格内调度器。每个待执行行动都先检查行动者及目标，用第一击产生的新状态判断第二击。详细顺序见[战斗规则](Battle.md)。
 
-拟定的完整核心输入与输出如下，类型名仅表示设计意图。
+每轮有两个入口。
 
 ```text
-ResolveRound(
-    RulesSnapshot, BattleState, PlanA, PlanB, RoundRandomInput
-) -> NextState, OrderedEvents, RandomCursor, Outcome
+BattleEngine.Resolve(state, planA, planB) -> RoundResult { Next, Events }
+Duel.Play(planA, planB) -> Duel { State, Last, Index, Digest, PlanA, PlanB }
 ```
 
 - 同一组输入必须在所有已支持的平台上生成相同的事件和局面。座位始终用 A、B 表示，客户端显示左右交换不会改变实际结算顺序。
@@ -83,4 +82,4 @@ ResolveRound(
 1. **同槽抢先权**。旧版部分技能和同色双宝具按 P1 先执行。需比较固定顺序、轮流先手和同槽同时生效，统计交换座位后的胜率差。
 2. **发牌信息量**。先保留共同的发牌位置。保留多少敌方配卡信息会改变猜牌体验。引入真正的秘密手牌前需要重新评估纯 P2P 模式。
 3. **回合时限**。先记录真实选牌耗时，再决定默认倒计时、超时替代行动和掉线宽限时间。
-4. **效果复用方式**。以已有技能数据结构和开源执行器为参照，先验证三种复杂触发链的配置成本，再确定直接移植范围。
+4. **效果复用方式**。保留 [Laplace 调研](Laplace.md) 中的数据结构和时序对照。是否继续增加通用操作，取决于未覆盖效果的实际使用率和跨环境回归成本。
