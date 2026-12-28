@@ -10,21 +10,30 @@ namespace ScrapGo.Client
         private void Report()
         {
             Box(36, 288, 1368, 474, Surface, 10);
-            string title = !match.Finished ? "本轮战报" : match.State.Result == Outcome.Draw ? "平局" :
+            bool past = viewedRound < match.Index;
+            string title = past ? "战报回看" : !match.Finished ? "本轮战报" : match.State.Result == Outcome.Draw ? "平局" :
                 (match.State.Result == Outcome.A) == (side == Seat.A) ? "我方获胜" : "对手获胜";
-            Label(60, 300, 300, 53, title, 26, match.Finished ? Gold : Paper, true);
-            Label(350, 300, 800, 53, "第 " + match.Index + " 轮    /    " + match.Digest.Substring(0, 12), 17, Dim);
+            Label(60, 300, 209, 53, title, 26, past ? Mint : match.Finished ? Gold : Paper, true);
+            Label(276, 300, 603, 53, "第 " + viewedRound + " / " + match.Index + " 轮       核对码  " +
+                VisiblePosition.Digest.Substring(0, 12), 17, Dim);
+            if (Button(908, 303, 137, 43, "前一轮", viewedRound > 1)) ViewRound(viewedRound - 1);
+            if (Button(1057, 303, 137, 43, "后一轮", past)) ViewRound(viewedRound + 1);
             if (Button(1206, 303, 174, 43, details ? "六格概览" : "详细事件", true)) details = !details;
             Box(60, 359, 1320, 1, Border);
             if (details) DetailPage();
             else Overview();
-            Label(36, 775, 1350, 42, !string.IsNullOrEmpty(notice) ? notice :
-                tip ?? "结算已确认。上方为当前队伍状态，详细事件包含技能、伤害、资源和取消原因。", 17, Dim);
-            if (match.Finished)
+            Label(36, 775, 1350, 42, !string.IsNullOrEmpty(notice) ? notice : tip ??
+                (past ? "上方显示所选回合结束后的队伍状态。" + (Online && !match.Finished ? "回看期间对局继续计时。" : "") :
+                "结算已确认。可查看之前的回合，双方同一轮的核对码应当一致。"), 17, Dim);
+            if (past)
+            {
+                if (Button(1148, 827, 256, 53, "返回最新战报", true, primary: true)) ViewRound(match.Index);
+            }
+            else if (match.Finished)
             {
                 if (Button(1148, 827, 256, 53, Online ? "返回练习" : "再来一局", true, primary: true)) NewPractice();
             }
-            else if (Button(1148, 827, 256, 53, "下一回合", true, primary: true)) PlanTurn();
+            else if (Button(1148, 827, 256, 53, "下一回合", !locked, primary: true)) PlanTurn();
         }
 
         private void DetailPage()
@@ -65,8 +74,9 @@ namespace ScrapGo.Client
 
         private void Overview()
         {
-            var a = Reveal(draft.State.A, match.PlanA);
-            var b = Reveal(draft.State.B, match.PlanB);
+            var before = history[viewedRound - 1].State;
+            var a = Reveal(before.A, VisiblePosition.PlanA);
+            var b = Reveal(before.B, VisiblePosition.PlanB);
             Label(65, 370, 96, 35, "格号", 16, Dim);
             Label(150, 370, 210, 35, "A 方出牌", 16, Mint, true);
             Label(360, 370, 210, 35, "B 方出牌", 16, Coral, true);
@@ -79,7 +89,7 @@ namespace ScrapGo.Client
                 Label(150, y, 200, 51, HueName(a[i].color) + "  " + a[i].label, 18, Hue(a[i].color), true);
                 Label(360, y, 200, 51, HueName(b[i].color) + "  " + b[i].label, 18, Hue(b[i].color), true);
                 var actions = new List<string>();
-                foreach (var e in match.Last.Events.Where(ev => ev.Slot == i))
+                foreach (var e in VisiblePosition.Last.Events.Where(ev => ev.Slot == i))
                 {
                     if (e.Kind == EventKind.Action)
                         actions.Add(e.Action.Value.Kind == ActionKind.Draw ? "平局" : NameOf(e.Source) + ActionName(e.Action.Value));

@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using ScrapGo.Battle;
+using ScrapGo.Protocol;
 using UnityEngine;
 
 namespace ScrapGo.Client
@@ -16,6 +17,15 @@ namespace ScrapGo.Client
             if (args.Contains("-scrapgoCheck")) StartCoroutine(CheckPlayer(false, false, !args.Contains("-nographics")));
             else if (args.Contains("-scrapgoPeerA")) StartCoroutine(CheckPlayer(true, true, false));
             else if (args.Contains("-scrapgoPeerB")) StartCoroutine(CheckPlayer(true, false, false));
+            else if (args.Contains("-scrapgoInviteA")) StartCoroutine(CheckPlayer(true, true, false, "host"));
+            else if (args.Contains("-scrapgoInviteB"))
+            {
+                int index = Array.IndexOf(args, "-scrapgoInviteB");
+                if (index + 2 >= args.Length ||
+                    !LanInvite.TryParse("127.0.0.1 " + args[index+1] + " " + args[index+2], out var testRoom))
+                    Application.Quit(3);
+                else StartCoroutine(CheckPlayer(true, false, false, testRoom.ToString()));
+            }
 #endif
         }
 
@@ -30,7 +40,54 @@ namespace ScrapGo.Client
             DrawBoard();
         }
 
-        private IEnumerator CheckPlayer(bool linked, bool first, bool capture)
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // Only the loopback option may be used by automated checks, even with multiple NICs.
+        private void SelectSelfTest()
+        {
+            Tap(967, 40);
+            Tap(1100, 460);
+            for (int i = 0; i < addresses.Count && !System.Net.IPAddress.IsLoopback(addresses[addressIndex].Address); i++)
+                Tap(950, 460);
+            if (!System.Net.IPAddress.IsLoopback(addresses[addressIndex].Address)) throw new InvalidOperationException("No loopback");
+        }
+
+        private void TypeInvitation(string text)
+        {
+            foreach (char c in text)
+            {
+                int key = "1234567890.".IndexOf(c);
+                if (c == ' ') Tap(1024, 537);
+                else if (key >= 0) Tap(292 + key * 65, 537);
+                else throw new InvalidOperationException("Unexpected invite character");
+            }
+            if (text != invitation) throw new InvalidOperationException("Keypad input mismatch");
+        }
+
+        private void CheckLobby()
+        {
+            SelectSelfTest();
+            Debug.Log("SCRAPGO_INTERFACE_COUNT " + (addresses.Count - 1));
+            Screenshot("host");
+            Tap(1010, 684);
+            if (pending == null || pending.Invite == null) throw new InvalidOperationException("No invitation");
+            Screenshot("invite");
+            string sample = pending.Invite.ToString();
+            Tap(350, 687);
+            if (pending != null || !lobby) throw new InvalidOperationException("Cancel invite failed");
+            Tap(600, 320);
+            Tap(290, 540);
+            Tap(1030, 682);
+            if (pending != null || lobbyNotice.Length == 0) throw new InvalidOperationException("Incomplete invite");
+            Tap(1124, 540);
+            TypeInvitation(sample);
+            Screenshot("join");
+            Tap(330, 681);
+            Tap(1106, 181);
+            if (lobby || Online || draft.Text != "0X/122") throw new InvalidOperationException("Draft lost on cancel");
+        }
+#endif
+
+        private IEnumerator CheckPlayer(bool linked, bool first, bool capture, string inviteCheck = null)
         {
             checking = true;
             Application.logMessageReceived += (_, __, type) =>
@@ -38,7 +95,36 @@ namespace ScrapGo.Client
                 if (type == LogType.Exception || type == LogType.Assert) Application.Quit(4);
             };
             yield return null;
-            if (linked) Connect(first);
+            if (linked && inviteCheck == null) Connect(first);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (inviteCheck != null)
+            {
+                Resize(1280, 800);
+                if (first) SelectSelfTest();
+                else
+                {
+                    Tap(967, 40);
+                    Tap(600, 320);
+                    // Try a wrong number at the correct port, then retry without reopening the host.
+                    string wrong = inviteCheck.Substring(0, inviteCheck.Length - 1) + (inviteCheck.EndsWith("0") ? "1" : "0");
+                    TypeInvitation(wrong);
+                    Tap(1010, 684);
+                    float retry = Time.realtimeSinceStartup + 12;
+                    while (pending != null && Time.realtimeSinceStartup < retry) yield return null;
+                    if (!lobby || Online || !lobbyNotice.Contains("房间号不符"))
+                        throw new InvalidOperationException("Incorrect invitation was not rejected");
+                    Tap(330, 681);
+                    TypeInvitation(inviteCheck);
+                }
+                Tap(1010, 684);
+                if (pending == null) throw new InvalidOperationException("Invite setup failed");
+                if (first) Debug.Log("SCRAPGO_TEST_ROOM " + pending.Invite.Port + " " + pending.Invite.Number);
+                float until = Time.realtimeSinceStartup + 55;
+                while (lobby && pending != null && Time.realtimeSinceStartup < until) yield return null;
+                if (!LanGame || side != (first ? Seat.A : Seat.B) || seed != peer.Invite.Number)
+                    throw new InvalidOperationException("Invitation handshake failed " + lobbyNotice);
+            }
+#endif
             if (capture)
             {
                 Resize(Screen.width, Screen.height);
@@ -54,6 +140,9 @@ namespace ScrapGo.Client
                 Tap(350, 166);
                 if (draft.Slots != 3 || draft.Text != "0X/122")
                     throw new InvalidOperationException("Draft interaction mismatch");
+#if !UNITY_WEBGL || UNITY_EDITOR
+                CheckLobby();
+#endif
                 Tap(200, 850);
                 if (draft.Slots != 0 || draft.CanUndo) throw new InvalidOperationException("Draft did not clear");
                 Screenshot("deal");
@@ -69,15 +158,15 @@ namespace ScrapGo.Client
                 }
                 if (showingReport)
                 {
-                    if (capture) Tap(1290, 853);
+                    if (capture || inviteCheck != null) Tap(1290, 853);
                     else PlanTurn();
                 }
                 if (Editing)
                 {
-                    if (capture)
+                    if (capture || inviteCheck != null)
                     {
                         Tap(1050, 850);
-                        if (match.Index == 0) Screenshot("plan");
+                        if (capture && match.Index == 0) Screenshot("plan");
                         Tap(1270, 850);
                     }
                     else
@@ -98,16 +187,37 @@ namespace ScrapGo.Client
                     Tap(1260, 324);
                 }
             }
+            var finished = match;
+            var records = new[] { Replay.Header(history[0], seed) }.Concat(history.Skip(1).Select(Replay.Entry));
+            if (Replay.Verify(records, Practice.Start).Digest != finished.Digest)
+                throw new InvalidOperationException("Player history mismatch");
+            if (capture || inviteCheck != null)
+            {
+                if (capture) Screenshot("finish");
+                for (int i = finished.Index - 1; i > 0; i--)
+                {
+                    Tap(975, 324);
+                    if (VisiblePosition != history[i] || match != finished || page != 0)
+                        throw new InvalidOperationException("Browsing changed the match");
+                }
+                if (finished.Index > 1)
+                {
+                    if (capture) Screenshot("review");
+                    Tap(1260, 324);
+                    Tap(1120, 324);
+                    if (!details || viewedRound != 2) throw new InvalidOperationException("Review navigation failed");
+                    if (viewedRound < finished.Index) Tap(1290, 853);
+                    if (VisiblePosition != finished) throw new InvalidOperationException("Could not return to final report");
+                }
+            }
+            Seat resultSide = side;
             if (capture)
             {
-                Screenshot("finish");
-                var finished = match;
                 Tap(1290, 853);
-                if (match.Index != 0 || draft.CanUndo || showingReport)
+                if (match.Index != 0 || draft.CanUndo || showingReport || history.Count != 1)
                     throw new InvalidOperationException("Rematch failed");
-                match = finished;
             }
-            Debug.Log("SCRAPGO_PLAYER_CHECK_OK " + side + " " + match.Index + " " + match.State.Result + " " + match.Digest);
+            Debug.Log("SCRAPGO_PLAYER_CHECK_OK " + resultSide + " " + finished.Index + " " + finished.State.Result + " " + finished.Digest);
             Application.Quit(0);
         }
 

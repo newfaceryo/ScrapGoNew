@@ -30,6 +30,12 @@ namespace ScrapGo.Probe
 
         private static string Run(string[] args)
         {
+            if (args[0] == "seeded-arena")
+            {
+                if (args.Length != 2 || !uint.TryParse(args[1], out var seed) || seed == 0)
+                    throw new ArgumentException("Expected a nonzero seed");
+                return Showcase.Run("arena", null, seed);
+            }
             if (args[0] == "arena" || args[0] == "demo" || args[0] == "play" || args[0] == "replay")
             {
                 Check(args.Length <= 2 && (args[0] != "replay" || args.Length == 2), "Expected replay file");

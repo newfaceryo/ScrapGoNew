@@ -10,6 +10,10 @@ namespace ScrapGo.Client
     public sealed partial class MatchTable : MonoBehaviour
     {
         private Duel match;
+        // Index zero is the opening position. Browsing never replaces the live match.
+        private readonly List<Duel> history = new List<Duel>();
+        private int viewedRound;
+        private Duel VisiblePosition => showingReport ? history[viewedRound] : match;
         private Draft draft;
         private Seat side;
         private bool showingReport, locked, help, details;
@@ -19,13 +23,18 @@ namespace ScrapGo.Client
         private uint seed = Practice.Seed;
 #if !UNITY_WEBGL || UNITY_EDITOR
         private LocalPeer peer;
+        private int secondsLeft = -1;
+        private static string ClockText(int seconds) => (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
+        private bool lobby;
+        private bool LanGame => peer?.Invite != null;
         private bool Online => peer != null;
         private bool Ready => peer == null || peer.Ready(match);
 #else
+        private const bool lobby = false, LanGame = false;
         private const bool Online = false;
         private const bool Ready = true;
 #endif
-        private bool Editing => !locked && !showingReport && Ready && !help;
+        private bool Editing => !locked && !showingReport && Ready && !help && !lobby;
 
         private void Awake()
         {
@@ -43,6 +52,9 @@ namespace ScrapGo.Client
             side = local;
             seed = dealSeed;
             match = new Duel(Practice.Start(seed));
+            history.Clear();
+            history.Add(match);
+            viewedRound = 0;
             notice = "";
             PlanTurn();
         }
@@ -81,11 +93,19 @@ namespace ScrapGo.Client
         private void Update()
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
+            if (lobby) UpdateLobby();
+            int remaining = pending != null && !joining ? pending.SecondsLeft :
+                peer != null && peer.Ready(match) ? peer.SecondsLeft : -1;
+            if (remaining != secondsLeft)
+            {
+                secondsLeft = remaining;
+                dirty = true;
+            }
             if (peer == null) return;
             if (peer.TryRead(out var next)) Confirm(next);
             if (peer.Failure != null && !match.Finished && string.IsNullOrEmpty(notice))
             {
-                notice = "连接已断开，未确认的回合不计入结果。点击「返回练习」重新开始。";
+                notice = peer.Failure;
                 dirty = true;
                 locked = true;
             }
@@ -95,6 +115,7 @@ namespace ScrapGo.Client
         private void Disconnect()
         {
 #if !UNITY_WEBGL || UNITY_EDITOR
+            CloseLobby();
             peer?.Dispose();
             peer = null;
 #endif
@@ -129,11 +150,19 @@ namespace ScrapGo.Client
         private void Confirm(Duel next)
         {
             match = next;
-            dirty = true;
+            history.Add(next);
             locked = false;
             showingReport = true;
             help = false;
-            lines = next.Last.Events.Select(Describe).Where(s => s != null).ToArray();
+            ViewRound(next.Index);
+        }
+
+        private void ViewRound(int index)
+        {
+            viewedRound = index;
+            lines = history[index].Last.Events.Select(Describe).Where(s => s != null).ToArray();
+            page = 0;
+            dirty = true;
         }
 
         private void Header()
@@ -141,16 +170,24 @@ namespace ScrapGo.Client
             for (int n = 0; n < 3; n++) Slash(42 + n * 13, 24, 8, 34, 23, n == 2 ? Gold : Mint);
             Label(94, 16, 205, 48, "SCRAPGO", 31, Paper, true);
             Box(282, 26, 1, 28, Border);
-            Label(301, 21, 165, 37, Online ? "本机直连  /  " + side : "人机练习", 19, Mint, true);
-            Label(505, 19, 400, 42, "回合  " + (showingReport ? match.Index : match.State.Round).ToString("00") +
-                "  /  " + BattleRules.MaxRounds, 22, Paper, true, TextAnchor.MiddleCenter);
+            Label(301, 21, 195, 37, Online ? (LanGame ? "邀请对战  /  " : "本机直连  /  ") + side : "人机练习", 19, Mint, true);
+            bool past = showingReport && viewedRound < match.Index;
+            Label(505, 19, 400, 42, (past ? "回看  " : "回合  ") +
+                (showingReport ? viewedRound : match.State.Round).ToString("00") +
+                "  /  " + (past ? match.Index : BattleRules.MaxRounds), 22, Paper, true, TextAnchor.MiddleCenter);
             if (Online)
             {
+#if !UNITY_WEBGL || UNITY_EDITOR
+                if (secondsLeft >= 0 && !match.Finished && !locked)
+                    Label(826, 19, 196, 42, (showingReport ? "下轮选牌  " : "选牌  ") + ClockText(secondsLeft),
+                        18, secondsLeft <= 30 ? Coral : Gold, true, TextAnchor.MiddleCenter);
+#endif
                 if (Button(1033, 17, 237, 46, "返回练习", true)) NewPractice();
             }
             else
             {
 #if !UNITY_WEBGL || UNITY_EDITOR
+                if (Button(910, 17, 114, 46, "局域网", true, selected: true)) OpenLobby();
                 if (Button(1033, 17, 114, 46, "同机开房", true)) Connect(true);
                 if (Button(1156, 17, 114, 46, "加入对局", true)) Connect(false);
 #endif

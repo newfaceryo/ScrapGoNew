@@ -12,7 +12,7 @@ namespace ScrapGo.Client
         private bool Button(float x, float y, float w, float h, string text, bool available,
             bool primary = false, bool selected = false, bool modal = false, int size = 18)
         {
-            bool enabled = available && (!help || modal);
+            bool enabled = available && ((!help && !lobby) || modal);
             var r = new Rect(x, y, w, h);
             bool hover = enabled && r.Contains(pointer);
             bool click = enabled && Hit(r);

@@ -6,26 +6,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "Artifacts/Windows"
-DEFAULT = ROOT / "Artifacts/ScrapGo-Windows-x64.zip"
+DEFAULT = ROOT / "Artifacts/ScrapGo-Windows-x64-LAN.zip"
 FILES = ("ScrapGo.exe", "TuanjiePlayer.dll", "TuanjieCrashHandler64.exe")
 DIRS = ("MonoBleedingEdge", "ScrapGo_Data")
-HELP = """ScrapGo Windows 试玩版
-
-请完整解压到一个文件夹，再打开 ScrapGo.exe。请保留旁边的 DLL 和两个数据目录。
-
-人机练习
-先点“推荐排法”，再点“锁定出牌”。也可以先选技能和目标，再自己排满六格。
-红胜绿，绿胜蓝，蓝胜红。普通牌可用两次，第二次基础攻击力为 70%。
-宝具需要 100% NP，占准备和释放两格。输掉比色后若仍有资格，也能释放。
-在战报页看每格出手顺序和详细事件，点击“下一回合”继续。
-
-本机双人
-启动两份程序，一份点击“同机开房”，另一份点击“加入对局”。
-分别选择并锁定计划。当前版本只使用同一台电脑的回环连接，无需外部服务器。
-不支持跨设备邀请、断线重连、账号或排位。
-
-项目仓库 https://github.com/newfaceryo/ScrapGoNew
-"""
+HELP = (ROOT / "Docs/Playtest.md").read_text(encoding="utf-8-sig")
 
 
 def main():

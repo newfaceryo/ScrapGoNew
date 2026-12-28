@@ -1,6 +1,6 @@
 # ScrapGo 游戏与架构设计
 
-**原型 0.2　｜　双人同时出牌的队伍对战　｜　Windows 可试玩**
+**M2　｜　双人同时出牌的队伍对战　｜　Windows 联机试玩版**
 
 [工程入口](../README.md) · [战斗规则](Battle.md) · [联机协议](Network.md) · [技能与美术](../Content/README.md) · [迁移依据](Legacy.md) · [验收计划](Roadmap.md)
 
@@ -10,7 +10,7 @@
 
 玩家需要判断对方愿意在哪一格承担风险。例如，对方把两格留给宝具，我方可以用克制色争取先打。如果这一击没能阻止释放，对方仍有出手机会。这个取舍决定了引擎必须在每次攻击后更新局面，再判断下一步。
 
-**当前原型**用固定两支三人队，支持人机练习和本机两个客户端直连。选牌、锁定、揭晓、战报、继续和终局已经贯通。界面用文字和图形表示出牌与结果，暂未接角色动画。替补、跨设备邀请、公开匹配和账号仍在后续计划内。
+**当前原型**用固定两支三人队，支持人机练习、同机双开和[局域网邀请](Playtest.md)。已在同机完成两份程序的开房、加入、选牌、锁定、揭晓、整局回看和终局核对。跨物理设备仍待验收。界面用文字和图形表示出牌与结果。替补、角色动画、公开匹配和账号仍在后续计划内。
 
 ## 2. 已定方向和暂定选择
 
@@ -44,7 +44,7 @@ flowchart TB
 | 战斗 | [BattleEngine.Resolve](../Battle/Core/Runtime/BattleEngine.cs) · [Effects](../Battle/Core/Runtime/Effects.cs) | 验证整轮计划，复制局面，执行行动，产生事件与下一局面。无引擎、网络和全局可变状态。 |
 | 协议 | [PlayerSession](../Network/Protocol/Runtime/PlayerSession.cs) · [Session](../Network/Protocol/Runtime/Session.cs) | 指令交换、承诺与揭晓、对账。传输由外部提供。 |
 | 服务端 | [Room.Run](../Server/Rooms/Room.cs) | 一局的两席，收齐计划后统一执行，再把两份指令与摘要交给客户端复算。 |
-| 客户端 | [MatchTable](../Client/Assets/ScrapGo/MatchTable.cs) · [LocalPeer](../Client/Assets/ScrapGo/LocalPeer.cs) | 画布输入、计划编辑、战报与同机联机。后台线程等对方，确认后由主线程显示新局面。 |
+| 客户端 | [MatchTable](../Client/Assets/ScrapGo/MatchTable.cs) · [LocalPeer](../Client/Assets/ScrapGo/LocalPeer.cs) · [TableLobby](../Client/Assets/ScrapGo/TableLobby.cs) | 输入、战报、网卡选择、局域网邀请与同机联机。后台线程等对方，确认后由主线程显示新局面。 |
 | 测试 | [Examples](../Tests/Cases/Examples.cs) · [verify.py](../Tests/verify.py) | 自动验证规则、跨运行时与连接模式。用例和测试传输不进入客户端发布包。 |
 
 ## 4. 一套规则如何承载不同模式
@@ -56,6 +56,8 @@ flowchart TB
 ### 无独立服务器的直连
 
 双方都持有一份相同的公开局面。先交换带随机盐的承诺，再公开两份指令，独立运行同一回合并核对摘要。发起连接的一端没有额外裁决权。保留最后一个双方都确认的回合。连接中断或有人不揭晓，不能凭一方声明结算奖励。
+
+打开邀请面板时保留练习中的草稿。只有匹配成功才切换到新局面。主线程保留初始状态和不超过 30 轮的已确认结果，回看只改变显示位置。第 N 轮的出牌按第 N−1 轮结束时的手牌还原，顶部队伍则显示第 N 轮结束后的状态。返回练习或再来一局会清空这份历史。
 
 ### 无网络的本地运行
 

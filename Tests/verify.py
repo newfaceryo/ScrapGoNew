@@ -68,9 +68,12 @@ def run_group(work, title, host, clients, reference, plans=None):
 def main():
     sp.run([sys.executable, "-B", "Tests/content_cases.py"], cwd=ROOT, check=True)
     sp.run([sys.executable, "-B", "Tools/Content/build_rules.py", "--check"], cwd=ROOT, check=True)
-    sp.run(["dotnet", "build", "ScrapGo.sln", "-c", "Release", "-m:1",
-            "-p:UseSharedCompilation=false", "-nodeReuse:false", "--nologo"],
-           cwd=ROOT, env=ENV, creationflags=FLAGS, check=True)
+    build = sp.run(["dotnet", "build", "ScrapGo.sln", "-c", "Release", "-m:1",
+                    "-p:UseSharedCompilation=false", "-nodeReuse:false", "--nologo"],
+                   cwd=ROOT, env=ENV, creationflags=FLAGS, stdout=sp.PIPE,
+                   stderr=sp.STDOUT, encoding="utf-8-sig", errors="replace")
+    if build.returncode:
+        sys.exit(build.stdout or "Unable to build ScrapGo.sln")
     managed, portable = OUTPUT / "net8.0", OUTPUT / "netstandard2.1"
     if (managed / DLL).read_bytes() != (portable / DLL).read_bytes():
         raise RuntimeError("Builds do not use the same core")

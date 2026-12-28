@@ -61,11 +61,11 @@ namespace ScrapGo.Probe
             Console.WriteLine($"  {d.Digest.Substring(0, 12)}  {d.State.Result}");
         }
 
-        internal static string Run(string mode, string path)
+        internal static string Run(string mode, string path, uint seed = Practice.Seed)
         {
             if (mode == "replay") return Replay.Verify(File.ReadLines(path), Practice.Start, Report).Digest;
-            var d = new Duel(Practice.Start());
-            var records = new List<string> { Replay.Header(d, Practice.Seed) };
+            var d = new Duel(Practice.Start(seed));
+            var records = new List<string> { Replay.Header(d, seed) };
             while (!d.Finished)
             {
                 string a = mode == "play" ? Play(d, Seat.A) : Choose(d, Seat.A);

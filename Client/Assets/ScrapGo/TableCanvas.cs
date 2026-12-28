@@ -87,8 +87,8 @@ namespace ScrapGo.Client
             boxCount = labelCount = depth = 0;
             Box(0, 0, 1440, 900, Background);
             Header();
-            Roster(match.State.A, 36, Mint);
-            Roster(match.State.B, 730, Coral);
+            Roster(VisiblePosition.State.A, 36, Mint);
+            Roster(VisiblePosition.State.B, 730, Coral);
             if (showingReport) Report();
             else
             {
@@ -98,6 +98,9 @@ namespace ScrapGo.Client
                 Controls();
             }
             if (help) Instructions();
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (lobby) ShowLobby();
+#endif
             for (int i = boxCount; i < boxes.Count; i++) boxes[i].gameObject.SetActive(false);
             for (int i = labelCount; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
         }
