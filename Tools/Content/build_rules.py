@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import json
 
-from nice import COUNT_NP, SCOPES, convert_record, integer, require, trait_ids
+from nice import COUNT_NP, FILTERED_STATES, SCOPES, convert_record, integer, require, trait_ids
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "Content/Pilot.json"
@@ -19,7 +19,7 @@ INSTANT = set("ImmediateHurt HPRecovery NPCharge StarGen2 DebuffCleanse BuffRemo
               "ForceInstantDeath IgnoreDefenseHurt".split())
 # Keep the legacy audit on its original whitelist. A similar name does not imply identical units.
 ALL_STATES = STATES | set("OverchargeUp RemovalResist RemovalGrant DeathResist DeathGrant DeathImmune HealGrant "
-                          "AddTrait SuppressTrait".split())
+                          "AddTrait SuppressTrait StateGrant StateResist StateImmune".split())
 SPECIFIC = {"TraitDamage", "StatusDamage"}
 BONUS_DAMAGE = SPECIFIC | {"LowHpDamage", "HighHpDamage", "TraitCountDamage"}
 ADJUST = {"ChangeBuffTurns", "ChangeBuffUses"}
@@ -47,20 +47,38 @@ def identifier(value):
     return integer(value, 1, 1000000, "ID")
 
 
+def state_rule_code(rule, kind):
+    keys(rule, "group stackTrait maxStacks selfTraits opponentTraits")
+    require(kind in ALL_STATES, "state rule on instant effect")
+    group = integer(rule.get("group", 0), 0, 2147483647, "group")
+    trait = integer(rule.get("stackTrait", 0), 0, 2147483647, "stackTrait")
+    limit = integer(rule.get("maxStacks", 0), 0, 1000000, "maxStacks")
+    require(bool(trait) == bool(limit), "incomplete stack limit")
+    args = [f"{key}: {value}" for key, value in (("group", group), ("stackTrait", trait), ("maxStacks", limit)) if value]
+    for name in ("selfTraits", "opponentTraits"):
+        ids = trait_ids(rule.get(name, []))
+        if ids:
+            require(kind in FILTERED_STATES, "unsupported modifier filter")
+            args.append(name + ": new int[] { " + ", ".join(map(str, ids)) + " }")
+    require(args, "empty state rule")
+    return "new StateRule(" + ", ".join(args) + ")"
+
+
 def effect_code(e):
     keys(e, "kind target value turns uses chance when color locked tag traits conditions bonus skillSlot "
-            "force ignoreLocked ignoreDeathRate scope limit baseMultiplier")
+            "force ignoreLocked ignoreDeathRate scope limit baseMultiplier stateRule")
     kind, target = e["kind"], e["target"]
     require(kind in ALL_STATES | ALL_INSTANT and target in TARGETS, f"unsupported effect or target {kind}/{target}")
     value = integer(e.get("value", 0), -1000000, 1000000, "value")
     turns = integer(e.get("turns", 0), 0, 99, "turns")
     uses = integer(e.get("uses", 0), 0, 99, "uses")
-    chance = integer(e.get("chance", 10000), 0, 1000000 if kind == "InstantDeath" else 10000, "chance")
+    full_rate = kind in ALL_STATES | {"InstantDeath", "RemoveStatus"}
+    chance = integer(e.get("chance", 10000), 0, 1000000 if full_rate else 10000, "chance")
     tag = integer(e.get("tag", 0), 0, 1000000, "tag")
     when, color, locked = e.get("when", "None"), e.get("color", "-"), e.get("locked", False)
     require(type(locked) is bool and (not locked or kind in ALL_STATES), "invalid locked")
     require((kind in ALL_STATES) == (turns + uses > 0), f"invalid duration for {kind}")
-    require(kind not in ZERO | {"DeathImmune", "InstantDeath"} or value == 0, f"unexpected value for {kind}")
+    require(kind not in ZERO | {"DeathImmune", "InstantDeath", "StateImmune"} or value == 0, f"unexpected value for {kind}")
     require(kind not in PERIODIC | BONUS_DAMAGE | LOSS | COUNT_NP | {
             "ImmediateHurt", "IgnoreDefenseHurt", "HPRecovery", "Guts", "Trigger", "PercentHeal", "SafeDamage",
             "AddTrait", "SuppressTrait", "NPPerStar"}
@@ -103,7 +121,9 @@ def effect_code(e):
             args.append(name + ": new int[] { " + ", ".join(map(str, ids)) + " }")
     if scope != "Recipient" or limit or base:
         args.append(f"count: new CountRule(CountScope.{scope}, {limit}, {base})")
-    for key, allowed in (("force", ADJUST | {"RemoveStatus"}), ("ignoreLocked", ADJUST | {"TraitCountDamage"}),
+    if "stateRule" in e:
+        args.append("stateRule: " + state_rule_code(e["stateRule"], kind))
+    for key, allowed in (("force", ALL_STATES | ADJUST | {"RemoveStatus"}), ("ignoreLocked", ADJUST | {"TraitCountDamage"}),
                          ("ignoreDeathRate", {"InstantDeath"})):
         flag = e.get(key, False)
         require(type(flag) is bool and (not flag or kind in allowed), f"invalid {key}")
@@ -201,6 +221,7 @@ def nice_rows(record, level):
             effects = power["effects"]
             choices = {e["target"] for e in effects} & {"Enemy", "Ally"}
             require(len(choices) < 2, "two different target selections")
+            require(not special or "Ally" not in choices, "a special cannot select an ally in the six-slot plan")
             for index, effect in enumerate(effects):
                 try:
                     effect_code(effect)

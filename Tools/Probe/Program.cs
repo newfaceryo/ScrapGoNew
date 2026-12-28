@@ -30,6 +30,25 @@ namespace ScrapGo.Probe
 
         private static string Run(string[] args)
         {
+            if (args[0] == "sweep" || args[0] == "matchups")
+            {
+                if (args.Length != 2 || !int.TryParse(args[1], out var count))
+                    throw new ArgumentException("Expected sweep or matchups <1..10000>");
+                if (args[0] == "matchups")
+                {
+                    foreach (var pack in new[] { Pilot.Create(), LaplacePilot.Create() })
+                    foreach (bool flip in new[] { false, true })
+                    foreach (bool patterns in new[] { false, true })
+                    {
+                        var rules = flip ? pack.SwapTeams() : pack;
+                        string version = rules.Extended ? "v2" : "M2";
+                        string label = $"{version} A1={rules.Lineup[0].Id} patternA={(patterns ? "B" : "A")}";
+                        Console.WriteLine(label + " " + InvariantCases.Sweep(count, rules, patterns));
+                    }
+                    return "matchups";
+                }
+                return InvariantCases.Sweep(count);
+            }
             if (args[0] == "seeded-arena")
             {
                 if (args.Length != 2 || !uint.TryParse(args[1], out var seed) || seed == 0)
@@ -85,7 +104,7 @@ namespace ScrapGo.Probe
             try
             {
                 if (args.Length == 0)
-                    throw new ArgumentException("Use test | demo [file] | replay <file> | play [file] | host | connect <port>");
+                    throw new ArgumentException("Use test | sweep <count> | matchups <count> | demo [file] | replay <file> | play [file] | host | connect <port>");
                 string result = Run(args);
                 Console.WriteLine("OK " + result);
                 return 0;

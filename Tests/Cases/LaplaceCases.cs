@@ -216,6 +216,55 @@ namespace ScrapGo.Probe
                 next.Next.Get(1).Traits.Single() == 2, "Suppressed trait failed to return on expiry");
         }
 
+        private static void StateApplication()
+        {
+            var resistance = new StateRule(opponentTraits: new[] { 200 });
+            var grant = new StateRule(selfTraits: new[] { 200 });
+            foreach (var x in LaplaceReference.StateChance)
+            {
+                var effects = new List<Effect>
+                {
+                    new Effect(StateGrant, Self, x[1] * 10, turns: 2, stateRule: grant),
+                    new Effect(StateResist, Enemy, x[2] * 10, turns: 2, stateRule: resistance)
+                };
+                if (x[3] == 1) effects.Add(new Effect(StateImmune, Enemy, uses: 1, stateRule: resistance));
+                effects.Add(new Effect(Attack, Enemy, -1000, turns: 2, chance: x[0] * 10,
+                    traits: new[] { 200 }, force: x[4] == 1));
+                var result = BattleEngine.Resolve(Start(effects.ToArray()), Normal + "/114", Normal);
+                int chance = result.Events.SingleOrDefault(e => e.Kind == EventKind.StateCheck)?.Value ?? x[0] * 10;
+                Check(chance == x[5] * 10, "State chance " + string.Join(",", x));
+                var roll = result.Events.SingleOrDefault(e => e.PowerId == 2 && e.Kind == EventKind.Roll);
+                Check(result.Next.Get(4).Has(Attack) == (chance == 10000 || (roll != null && roll.Value < chance)),
+                    "State success check");
+                Check(result.Next.Get(4).Has(StateImmune) == (x[3] == 1 && x[4] == 1), "Force consumed immunity");
+            }
+            foreach (var x in LaplaceReference.Stack)
+            {
+                var rule = x[0] == 0 && x[1] == 0 ? null : new StateRule(x[0], x[1] == 0 ? 0 : 100, x[1]);
+                var result = Skill(
+                    new Effect(Defense, Self, 200, turns: 2, traits: new[] { 100 }, stateRule: new StateRule(group: 4)),
+                    new Effect(Attack, Self, 300, turns: 2, traits: new[] { 100, 101 }),
+                    new Effect(NPDamage, Self, 400, turns: 2, stateRule: rule, force: true));
+                Equal("registration limit", x, result.Next.Get(1).Has(NPDamage) ? 1 : 0);
+            }
+            var multi = Skill(
+                new Effect(StateGrant, Self, 10000, uses: 1, stateRule: grant),
+                new Effect(Defense, Allies, 100, turns: 2, traits: new[] { 100 }),
+                new Effect(Attack, Allies, 200, turns: 2, chance: 0, traits: new[] { 200 }));
+            Check(multi.Next.A.Members.All(u => u.Has(Defense) && u.Has(Attack) && !u.Has(StateGrant)),
+                "A grant charge must cover all recipients of the same function");
+            var filtered = Skill(
+                new Effect(StateImmune, Self, uses: 1, stateRule: new StateRule(
+                    selfTraits: new[] { 100 }, opponentTraits: new[] { 200, -201 })),
+                new Effect(Attack, Self, 50, turns: 2, traits: new[] { 200 }),
+                new Effect(Defense, Self, 50, turns: 2, traits: new[] { 100 }),
+                new Effect(NPDamage, Self, 50, turns: 2, traits: new[] { 200, 201 }),
+                new Effect(NPGain, Self, 50, turns: 2, traits: new[] { 200 }));
+            var actor = filtered.Next.Get(1);
+            Check(actor.Has(Attack) && actor.Has(Defense) && actor.Has(NPDamage) &&
+                !actor.Has(NPGain) && !actor.Has(StateImmune), "Registration and use-time filters mixed");
+        }
+
         private static void Interruptions()
         {
             var staged = Stages(111, 222, 333, 444, 555);
@@ -301,6 +350,9 @@ namespace ScrapGo.Probe
             BattleCases.Refuse(() => new Effect(ChangeBuffUses, Self, -1), "unfiltered count change");
             BattleCases.Refuse(() => new Effect(SkillCooldown, Self, 1, skillSlot: 4), "invalid skill slot");
             BattleCases.Refuse(() => new Effect(NPCharge, Self, 1, force: true), "invalid force");
+            BattleCases.Refuse(() => new StateRule(stackTrait: 10), "missing stack limit");
+            BattleCases.Refuse(() => new Effect(Attack, Self, 10, turns: 1,
+                stateRule: new StateRule(selfTraits: new[] { 100 })), "unsupported activation filter");
         }
 
         private static void Baselines()
@@ -329,6 +381,7 @@ namespace ScrapGo.Probe
             StatusChanges();
             Damage();
             Counting();
+            StateApplication();
             Interruptions();
             Binding();
             Baselines();

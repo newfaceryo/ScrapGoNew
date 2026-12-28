@@ -24,20 +24,68 @@ namespace ScrapGo.Battle
             return any && positive;
         }
 
-        private void Dispel(Unit owner, Unit target, Effect effect)
+        private static bool Applies(Status status, Unit source, Unit target, Effect attempted, bool grant)
+        {
+            var rule = status.Effect.StateRule;
+            if (rule == null || !rule.Filtered) return true;
+            var giver = source.ActiveTraits(false, attempted.Traits);
+            var receiver = target.ActiveTraits(true);
+            return Matches(grant ? giver : receiver, rule.SelfTraits) &&
+                   Matches(grant ? receiver : giver, rule.OpponentTraits);
+        }
+
+        private int StatusModifier(Unit source, Unit target, Effect e, EffectKind kind, List<Status> used)
+        {
+            bool grant = kind is StateGrant or RemovalGrant;
+            var unit = grant ? source : target;
+            if (!unit.Has(kind)) return 0;
+            return Modifier(unit, kind, used, b => Applies(b, source, target, e, grant));
+        }
+
+        private int StatusChance(Unit source, Unit target, Effect e, List<Status> used)
+        {
+            var rule = e.StateRule;
+            if (rule != null)
+            {
+                if (rule.Group != 0 && target.Buffs.Any(b => b.Effect.StateRule?.Group == rule.Group)) return 0;
+                if (rule.MaxStacks > 0 && target.Buffs.Count(b => b.Effect.Traits.Contains(rule.StackTrait))
+                    >= rule.MaxStacks) return 0;
+            }
+            if (e.Force) return Scale;
+            var shield = target.Buffs.FirstOrDefault(b => b.Effect.Kind == StateImmune &&
+                Applies(b, source, target, e, false));
+            if (shield != null)
+            {
+                Consume(target, shield);
+                return 0;
+            }
+            int chance = e.Chance;
+            // Preserve M2's negative-only immunity and target-side success modifier for native effects.
+            if (e.Negative && chance > 0)
+            {
+                if (UseShield(target, DebuffImmunity)) return 0;
+                chance -= Modifier(target, DebuffResist, null);
+            }
+            else if (chance > 0 && chance < Scale)
+                chance += Modifier(target, StrengthUp, null);
+            chance -= StatusModifier(source, target, e, StateResist, null);
+            chance += StatusModifier(source, target, e, StateGrant, used);
+            return Math.Clamp(chance, 0, Scale);
+        }
+
+        private void Dispel(Unit owner, Unit target, Effect effect, List<Status> grants)
         {
             // Positive limit removes oldest first, negative newest first. Zero has no limit.
             var candidates = target.Buffs.ToArray();
             int removed = 0;
-            var grants = new List<Status>();
             var resists = new List<Status>();
             foreach (var buff in effect.Value > 0 ? candidates : candidates.Reverse())
             {
                 if (!Matches(buff.Effect.Traits, effect.Traits) || (buff.Effect.Locked && !effect.Force)) continue;
                 if (!effect.Force)
                 {
-                    int chance = Math.Clamp(effect.Chance + Modifier(owner, RemovalGrant, grants)
-                        - Modifier(target, RemovalResist, resists), 0, Scale);
+                    int chance = Math.Clamp(effect.Chance + StatusModifier(owner, target, effect, RemovalGrant, grants)
+                        - StatusModifier(owner, target, effect, RemovalResist, resists), 0, Scale);
                     if (chance == 0 || (chance < Scale && Roll(StreamId.Effect, Scale) >= chance))
                     {
                         Log(EventKind.Failed, owner, target, chance, instance: buff.Id);
@@ -47,7 +95,6 @@ namespace ScrapGo.Battle
                 Remove(target, buff, EventKind.Removed, owner);
                 if (++removed == Math.Abs(effect.Value)) break;
             }
-            foreach (var b in grants) Consume(owner, b);
             foreach (var b in resists) Consume(target, b);
         }
 

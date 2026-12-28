@@ -14,7 +14,7 @@ namespace ScrapGo.Battle
         StarDrop, Evade, Invincible, IgnoreEvade, DamageReceivedMinus, DamageDealtPlus, HPRecoveryGain,
         HPRegeneration, NPChargePerTurn, StarPerTurn, Poison, Burn, Curse,
         OverchargeUp, RemovalResist, RemovalGrant, DeathResist, DeathGrant, DeathImmune, HealGrant,
-        AddTrait, SuppressTrait,
+        AddTrait, SuppressTrait, StateGrant, StateResist, StateImmune,
         ImmediateHurt = 100, HPRecovery, NPCharge, StarGen2, DebuffCleanse, BuffRemoval,
         ForceInstantDeath, IgnoreDefenseHurt,
         TraitDamage, LowHpDamage, HighHpDamage, SafeDamage, SkillCooldown, NPScale,
@@ -26,6 +26,27 @@ namespace ScrapGo.Battle
     public enum Target { Self, Ally, Allies, Enemy, Enemies }
     public enum Timing { None, BeforeAttack, Revived, MainEnd, AfterDamage }
     public enum CountScope { Recipient, Allies, Enemies, Everyone, Others, Source }
+
+    // The group and stack cap constrain registration. Filters constrain subsequent modifier use.
+    public sealed class StateRule
+    {
+        public readonly int Group, StackTrait, MaxStacks;
+        public readonly IReadOnlyList<int> SelfTraits, OpponentTraits;
+        internal bool Filtered => SelfTraits.Count != 0 || OpponentTraits.Count != 0;
+
+        public StateRule(int group = 0, int stackTrait = 0, int maxStacks = 0,
+            int[] selfTraits = null, int[] opponentTraits = null)
+        {
+            Group = group;
+            StackTrait = stackTrait;
+            MaxStacks = maxStacks;
+            SelfTraits = Effect.Freeze(selfTraits);
+            OpponentTraits = Effect.Freeze(opponentTraits);
+            if (group < 0 || stackTrait < 0 || maxStacks < 0 || maxStacks > 1000000 ||
+                (stackTrait == 0) != (maxStacks == 0) || (group == 0 && maxStacks == 0 && !Filtered))
+                throw new ArgumentException("Invalid state rule");
+        }
+    }
 
     public readonly struct CountRule
     {
@@ -56,6 +77,7 @@ namespace ScrapGo.Battle
         public readonly IReadOnlyList<int> Traits, Conditions;
         public readonly int Bonus, SkillSlot;
         public readonly CountRule Count;
+        public readonly StateRule StateRule;
         public readonly bool Force, IgnoreLocked, IgnoreDeathRate;
         public bool Persistent => Kind < EffectKind.ImmediateHurt;
         public bool Periodic => Kind >= EffectKind.HPRegeneration && Kind <= EffectKind.Curse;
@@ -71,7 +93,8 @@ namespace ScrapGo.Battle
         public Effect(EffectKind kind, Target target, int value = 0, int turns = 0, int uses = 0,
             int chance = 10000, Timing when = Timing.None, char color = '-', bool locked = false, int tag = 0,
             int[] traits = null, int[] conditions = null, int bonus = 0, int skillSlot = 0,
-            bool force = false, bool ignoreLocked = false, bool ignoreDeathRate = false, CountRule count = default)
+            bool force = false, bool ignoreLocked = false, bool ignoreDeathRate = false, CountRule count = default,
+            StateRule stateRule = null)
         {
             Kind = kind;
             Target = target;
@@ -91,6 +114,11 @@ namespace ScrapGo.Battle
             IgnoreLocked = ignoreLocked;
             IgnoreDeathRate = ignoreDeathRate;
             Count = count;
+            StateRule = stateRule;
+            if (stateRule != null && (!Persistent || (stateRule.Filtered &&
+                kind is not (EffectKind.StateGrant or EffectKind.StateResist or EffectKind.StateImmune
+                    or EffectKind.RemovalGrant or EffectKind.RemovalResist))))
+                throw new ArgumentException("Unsupported state rule: " + kind);
             bool adjust = kind is EffectKind.ChangeBuffTurns or EffectKind.ChangeBuffUses;
             bool specific = kind is EffectKind.TraitDamage or EffectKind.StatusDamage;
             bool scales = kind == EffectKind.TraitCountDamage;
@@ -109,7 +137,7 @@ namespace ScrapGo.Battle
                 (Traits.Count > 0 && !Persistent && !adjust && !specific && !counted && kind != EffectKind.RemoveStatus) ||
                 (Persistent && Traits.Any(t => t < 0)) ||
                 (adjust && (Traits.Count == 0 || value == 0 || Math.Abs((long)value) > 999)) ||
-                (force && !adjust && kind != EffectKind.RemoveStatus) ||
+                (force && !Persistent && !adjust && kind != EffectKind.RemoveStatus) ||
                 (ignoreDeathRate && kind != EffectKind.InstantDeath) ||
                 (ignoreLocked && !adjust && !scales) || skillSlot < 0 || skillSlot > 3 ||
                 (skillSlot != 0 && kind != EffectKind.SkillCooldown) ||
@@ -117,11 +145,11 @@ namespace ScrapGo.Battle
                 (kind == EffectKind.OverchargeUp && (value < 1 || value > 5)) ||
                 ((bonusDamage || kind is EffectKind.SafeDamage or EffectKind.PercentHeal or EffectKind.HpLoss
                     or EffectKind.SafeHpLoss or EffectKind.PercentHpLoss or EffectKind.SafePercentHpLoss) && value <= 0) ||
-                ((kind is EffectKind.DeathImmune or EffectKind.InstantDeath) && value != 0))
+                ((kind is EffectKind.DeathImmune or EffectKind.InstantDeath or EffectKind.StateImmune) && value != 0))
                 throw new ArgumentException("Invalid effect parameters: " + kind);
             if (!Enum.IsDefined(typeof(EffectKind), kind) || !Enum.IsDefined(typeof(Target), target) ||
                 !Enum.IsDefined(typeof(Timing), when) || turns < 0 || turns > 99 || uses < 0 || uses > 99 ||
-                chance < 0 || chance > (kind == EffectKind.InstantDeath ? 1000000 : 10000) ||
+                chance < 0 || chance > (Persistent || kind is EffectKind.InstantDeath or EffectKind.RemoveStatus ? 1000000 : 10000) ||
                 value < -1000000 || value > 1000000 || tag < 0 ||
                 Persistent != (turns + uses > 0) || (locked && !Persistent) ||
                 (kind == EffectKind.Trigger) != (when != Timing.None) ||
@@ -136,7 +164,7 @@ namespace ScrapGo.Battle
                 throw new ArgumentException("Invalid effect: " + kind);
         }
 
-        private static IReadOnlyList<int> Freeze(int[] values)
+        internal static IReadOnlyList<int> Freeze(int[] values)
         {
             if (values == null) return Array.Empty<int>();
             if (values.Length > 64 || values.Any(t => t == 0 || t == int.MinValue))
@@ -145,7 +173,8 @@ namespace ScrapGo.Battle
         }
 
         internal bool Extended => Kind > EffectKind.IgnoreDefenseHurt ||
-            (Kind > EffectKind.Curse && Persistent) || Traits.Count > 0 || Conditions.Count > 0;
+            (Kind > EffectKind.Curse && Persistent) || Traits.Count > 0 || Conditions.Count > 0 ||
+            StateRule != null || Chance > BattleRules.Scale || Force;
 
         internal string Canonical()
         {
@@ -157,6 +186,9 @@ namespace ScrapGo.Battle
                 $":{Bonus},{SkillSlot},{(Force ? 1 : 0)},{(IgnoreLocked ? 1 : 0)},{(IgnoreDeathRate ? 1 : 0)}:{List(Traits)}:{List(Conditions)}");
             if (Count.Scope != CountScope.Recipient || Count.Limit != 0 || Count.BaseMultiplier != 0)
                 key += FormattableString.Invariant($":{(int)Count.Scope},{Count.Limit},{Count.BaseMultiplier}");
+            if (StateRule != null)
+                key += FormattableString.Invariant(
+                    $":g{StateRule.Group},{StateRule.StackTrait},{StateRule.MaxStacks}:{List(StateRule.SelfTraits)}:{List(StateRule.OpponentTraits)}");
             return key;
         }
     }
@@ -291,6 +323,9 @@ namespace ScrapGo.Battle
 
         public Power Get(int id) => powers.TryGetValue(id, out var p) ? p :
             throw new ArgumentException("Unknown power " + id);
+
+        public BattleRules SwapTeams() => new BattleRules(powers.Values,
+            Lineup.Skip(3).Concat(Lineup.Take(3)).ToArray());
 
         public BattleRules ReplacePowers(params Power[] replacements)
         {

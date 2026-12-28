@@ -22,8 +22,10 @@ INSTANT = {"gainNp": ("NPCharge", 1), "lossNp": ("NPCharge", -1),
 STATES = {"upAtk": ("Attack", 10), "downAtk": ("Attack", -10),
           "upDefence": ("Defense", 10), "downDefence": ("Defense", -10),
           "upNpdamage": ("NPDamage", 10), "downNpdamage": ("NPDamage", -10),
-          "upDropnp": ("NPGain", 10), "upTolerance": ("DebuffResist", 10),
-          "downTolerance": ("DebuffResist", -10), "guts": ("Guts", 1),
+          "upDropnp": ("NPGain", 10), "upTolerance": ("StateResist", 10),
+          "downTolerance": ("StateResist", -10), "guts": ("Guts", 1),
+          "upGrantstate": ("StateGrant", 10), "downGrantstate": ("StateGrant", -10),
+          "avoidState": ("StateImmune", 0),
           "donotAct": ("Stun", 0), "donotNoble": ("NPSeal", 0), "donotSkill": ("SkillSeal", 0),
           "regainHp": ("HPRegeneration", 1), "regainStar": ("StarPerTurn", 1),
           "regainNp": ("NPChargePerTurn", 1), "upCriticaldamage": ("CriticalDamage", 10),
@@ -42,8 +44,9 @@ STATES = {"upAtk": ("Attack", 10), "downAtk": ("Attack", -10),
 
 SCOPES = ("Recipient", "Allies", "Enemies", "Everyone", "Others")
 COUNT_NP = {"NPPerBuff", "NPPerTrait", "NPPerTarget"}
+FILTERED_STATES = {"StateGrant", "StateResist", "StateImmune", "RemovalGrant", "RemovalResist"}
 EXTRA_FIELDS = {
-    "addState": {"UnSubState"},
+    "addState": {"UnSubState", "ForceAddState", "SameBuffLimitNum", "SameBuffLimitTargetIndividuality"},
     "TraitDamage": {"Target", "Correction"},
     "StatusDamage": {"Target", "Correction"},
     "TraitCountDamage": {"Target", "TargetList", "Correction", "Value2", "ParamAddMaxCount", "IgnoreIndivUnreleaseable"},
@@ -91,6 +94,21 @@ def flag(v, key, *, presence=False):
     return presence or val == 1
 
 
+def state_rules(buff, v, op):
+    group = integer(buff.get("buffGroup", 0), 0, 2147483647, "buffGroup")
+    rules = {"group": group} if group else {}
+    if "SameBuffLimitNum" in v or "SameBuffLimitTargetIndividuality" in v:
+        rules["stackTrait"] = integer(v.get("SameBuffLimitTargetIndividuality"), 1, 2147483647, "stack trait")
+        rules["maxStacks"] = integer(v.get("SameBuffLimitNum"), 1, 1000000, "stack limit")
+    for src, dest in (("ckSelfIndv", "selfTraits"), ("ckOpIndv", "opponentTraits")):
+        if op not in FILTERED_STATES:
+            simple(buff, (src,))
+        ids = trait_ids(buff.get(src, []), objects=True)
+        if ids:
+            rules[dest] = ids
+    return rules
+
+
 def convert_function(f, level, oc):
     integer(level, 1, 10, "level")
     integer(oc, 1, 5, "oc")
@@ -112,7 +130,8 @@ def convert_function(f, level, oc):
         simple(f, ("traitVals",))
     extra = set(v) - {"Value", "Rate", "Count", "Turn"} - EXTRA_FIELDS.get(op, set())
     require(not extra, f"unsupported svals fields: {sorted(extra)}")
-    chance = integer(v.get("Rate", 1000), 0, 100000 if op == "InstantDeath" else 1000, "Rate") * 10
+    full_rate = op in {"addState", "InstantDeath", "RemoveStatus"}
+    chance = integer(v.get("Rate", 1000), 0, 100000 if full_rate else 1000, "Rate") * 10
     effect = {"target": TARGETS[target], "chance": chance}
     conditions = trait_ids(f.get("functvals", []), objects=True)
     if conditions:
@@ -120,10 +139,15 @@ def convert_function(f, level, oc):
     if kind == "addState":
         require(isinstance(f["buffs"], list) and len(f["buffs"]) == 1, "addState expects one buff")
         buff = f["buffs"][0]
-        simple(buff, ("script", "originalScript", "ckSelfIndv", "ckOpIndv", "buffGroup", "maxRate"))
+        simple(buff, ("script", "originalScript", "maxRate"))
         name = buff["type"]
         require(name in STATES, f"unsupported buff type {name}")
         op, multiplier = STATES[name]
+        rules = state_rules(buff, v, op)
+        if rules:
+            effect["stateRule"] = rules
+        if flag(v, "ForceAddState", presence=True):
+            effect["force"] = True
         traits = trait_ids(buff.get("vals", []), objects=True, signed=False)
         if traits:
             effect["traits"] = traits

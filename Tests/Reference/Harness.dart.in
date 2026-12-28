@@ -22,6 +22,8 @@ class DataVals {
   T? _get<T>(String key) => _vals[key] as T?;
   // @source ../../models/gamedata/vals 109-109
   // @source ../../models/gamedata/vals 112-112
+  // @source ../../models/gamedata/vals 203-204
+  // @source ../../models/gamedata/vals 252-252
   // @source ../../models/gamedata/vals 213-213
   // @source ../../models/gamedata/vals 249-249
   // @source ../../models/gamedata/vals 286-286
@@ -50,6 +52,7 @@ class NiceFunction {
 enum FuncType { shortenBuffturn, extendBuffturn, shortenBuffcount, extendBuffcount,
   gainHp, gainHpPer, lossHp, lossHpPer, lossHpSafe, lossHpPerSafe, damageValue, damageNpSafe }
 enum BuffAction { gainHp, giveGainHp, chagetd, donotRecovery, substituteAddState, grantSubstate,
+  avoidState, resistanceState, grantState,
   toleranceSubstate, resistInstantdeath, nonresistInstantdeath, grantInstantdeath, avoidInstantdeath }
 class ConstData {
   static const constants = (fullTdPoint: 10000,);
@@ -62,7 +65,11 @@ class BattleData {
   final bool isBattleWin = false;
   dynamic get delegate => null;
   void setFuncResult(int id, bool success) {}
-  Future<bool> canActivateFunction(int rate) async => rate >= options.threshold;
+  int? lastRate;
+  Future<bool> canActivateFunction(int rate) async {
+    lastRate = rate;
+    return rate >= options.threshold;
+  }
 }
 class Skill {
   int chargeTurn;
@@ -75,11 +82,12 @@ class BuffData {
   final List<int> tags;
   final DataVals vals;
   final int param;
-  final ({BuffType type}) buff;
+  final ({BuffType type, int buffGroup}) buff;
   int logicTurn, count;
   BuffData(this.id, this.tags, {bool locked = false, this.logicTurn = 6, this.count = 3,
-      BuffType type = BuffType.regular, this.param = 0})
-    : buff = (type: type), vals = DataVals(flags: {if (locked) 'UnSubState': 1});
+      BuffType type = BuffType.regular, this.param = 0, int group = 0})
+    : buff = (type: type, buffGroup: group), vals = DataVals(flags: {if (locked) 'UnSubState': 1});
+  // @source models/buff 560-562
   bool get irremovable => vals.isUnSubState;
   bool checkField() => true;
   List<int> getTraits() => tags;
@@ -102,6 +110,9 @@ class BattleServantData {
   void postSubStateProcessing(List<BuffData> list) => removed.addAll(list.map((b) => b.id));
   void procAccumulationDamage(int previous) {}
   bool hasBuffNoProbabilityCheck(BuffAction action) => (stats[action] ?? 0) != 0;
+  Future<bool> hasBuff(BattleData b, BuffAction a, {Object? opponent, List<int>? addTraits}) async =>
+      hasBuffNoProbabilityCheck(a);
+  // @source models/svt_entity 2483-2485
   Future<BuffData?> getBuff(BattleData b, BuffAction a) async => null;
   Future<int> getBuffValue(BattleData b, BuffAction a, {Object? opponent, Object? card,
       List<int>? addTraits}) async => stats[a] ?? 0;
@@ -139,6 +150,16 @@ class GainNp {
 // @source functions/sub_state 70-73
 // @source functions/sub_state 85-131
 // @source functions/sub_state 144-146
+// Selected nonnegative rates, active players and no support checks or UI prompts.
+class AddState {
+  // @source functions/add_state 154-170
+  // @source functions/add_state 176-176
+  // @source functions/add_state 181-181
+  // @source functions/add_state 185-192
+  // @source functions/add_state 196-198
+  // @source functions/add_state 202-223
+  // @source functions/add_state 237-238
+}
 
 Future<int> death(BattleData battleData, BattleServantData activator,
     BattleServantData target, DataVals dataVals) async {
@@ -339,6 +360,27 @@ Future<void> main() async {
     b.criticalStars = n;
     GainNp.gainNpCriticalStarSum(b,DataVals(Value: 50,Value2: 12),[u]);
     add("StarNp",[n,u.np]);
+  }
+  // Function rate, grant, resistance, immunity, forced, final per-mille chance before randomness.
+  for (final x in [[1000,0,0,0,0], [800,150,350,0,0], [1000,0,1500,0,0], [5000,0,4500,0,0],
+                   [500,500,0,0,0], [0,0,0,0,1], [2000,0,0,1,0], [750,0,1000,1,1]]) {
+    final u = BattleServantData(), caster = BattleServantData();
+    caster.stats[BuffAction.grantState] = x[1];
+    u.stats[BuffAction.resistanceState] = x[2];
+    u.stats[BuffAction.avoidState] = x[3];
+    final v = DataVals(Rate:x[0],flags:{if (x[4] > 0) 'ForceAddState': 0});
+    b.lastRate = null;
+    final applied = await AddState.shouldAddState(b,v,caster,u,BuffData(3,[200]),false,false);
+    add("StateChance", [...x, (b.lastRate ?? (applied ? 1000 : 0)).clamp(0,1000)]);
+  }
+  // Two matching status instances already exist, belonging to groups 4 and 0.
+  for (final group in [0,4,9]) {
+    for (final limit in [0,1,2,3]) {
+      final u = BattleServantData();
+      u.battleBuff.originalActiveList.addAll([BuffData(1,[100],group:4), BuffData(2,[100,101])]);
+      final v = DataVals(flags:{if (limit > 0) 'SameBuffLimitNum':limit, 'SameBuffLimitTargetIndividuality':100});
+      add("Stack",[group,limit,u.isBuffStackable(group) && AddState.checkSameBuffLimitNum(u,v) ? 1 : 0]);
+    }
   }
   print(jsonEncode(out));
 }

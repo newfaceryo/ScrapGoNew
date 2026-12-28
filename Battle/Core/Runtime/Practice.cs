@@ -12,14 +12,18 @@ namespace ScrapGo.Battle
         public static BattleState Start(uint seed = Seed) => new BattleState(LaplacePilot.Create(), seed);
         public static BattleState StartM2(uint seed = Seed) => new BattleState(Pilot.Create(), seed);
 
-        public static string Choose(BattleState state, Seat side)
+        public static string Choose(BattleState state, Seat side) => ChooseWithPattern(state, side, side);
+
+        // Let balance tests vary the recommendation pattern without changing seat or battle rules.
+        public static string ChooseWithPattern(BattleState state, Seat side, Seat pattern)
         {
+            if (pattern != Seat.A && pattern != Seat.B) throw new ArgumentOutOfRangeException(nameof(pattern));
             if (state.Result != Outcome.Ongoing) throw new InvalidOperationException("Match finished");
             var team = state.Team(side);
             var foes = state.Team(side == Seat.A ? Seat.B : Seat.A);
             int round = state.Round;
             var plan = new StringBuilder();
-            int start = (round + (int)side) % 5;
+            int start = (round + (int)pattern) % 5;
             var specials = team.Hand.Specials;
             int special = Enumerable.Range(0, 3).Select(n => (n + round - 1) % 3)
                 .FirstOrDefault(i => specials[i] != '-');
@@ -27,8 +31,8 @@ namespace ScrapGo.Battle
             int count = cast ? 4 : 6;
             for (int i = 0; i < count; i++)
             {
-                if (cast && i == (round + (int)side) % 4) plan.Append((char)('X' + special));
-                plan.Append((char)('0' + (start + (side == Seat.A ? 2 : 3) * i) % 5));
+                if (cast && i == (round + (int)pattern) % 4) plan.Append((char)('X' + special));
+                plan.Append((char)('0' + (start + (pattern == Seat.A ? 2 : 3) * i) % 5));
             }
             foreach (var u in team.Members)
             {

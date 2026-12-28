@@ -31,11 +31,11 @@ namespace ScrapGo.Battle
                 foreach (var target in Targets(owner, selected, e.Target))
                 {
                     if (++operations > 4096) throw Limit("Effect budget");
-                    if (!target.Alive || (e.Tag != 0 && !target.Definition.Tags.Contains(e.Tag))) continue;
+                    if (!target.Alive || (e.Tag != 0 && !target.Traits.Contains(e.Tag))) continue;
                     if (e.Conditions.Count > 0 && !Matches(target.ActiveTraits(true), e.Conditions)) continue;
                     if (e.Kind == RemoveStatus)
                     {
-                        Dispel(owner, target, e);
+                        Dispel(owner, target, e, used);
                         continue;
                     }
                     int chance = e.Chance;
@@ -44,11 +44,12 @@ namespace ScrapGo.Battle
                         chance = DeathChance(owner, target, e);
                         Log(EventKind.DeathCheck, owner, target, chance, e.Chance);
                     }
-                    else if (e.Persistent && e.Negative && chance > 0)
-                        chance = UseShield(target, DebuffImmunity) ? 0 :
-                            Math.Clamp(chance - Modifier(target, DebuffResist, null), 0, Scale);
-                    else if (e.Persistent && chance > 0 && chance < Scale)
-                        chance = Math.Clamp(chance + Modifier(target, StrengthUp, null), 0, Scale);
+                    else if (e.Persistent)
+                    {
+                        chance = StatusChance(owner, target, e, used);
+                        if (state.Rules.Extended && chance != e.Chance)
+                            Log(EventKind.StateCheck, owner, target, chance, e.Chance);
+                    }
                     if (chance == 0 || (chance < Scale && Roll(StreamId.Effect, Scale) >= chance))
                     {
                         Log(EventKind.Failed, owner, target, chance);
@@ -192,12 +193,12 @@ namespace ScrapGo.Battle
             if (b.Uses == 0) Remove(u, b, EventKind.Expired);
         }
 
-        private int Modifier(Unit u, EffectKind type, List<Status> used)
+        private int Modifier(Unit u, EffectKind type, List<Status> used, Func<Status, bool> applies = null)
         {
             long result = 0;
             foreach (var b in u.Buffs.ToArray())
             {
-                if (b.Effect.Kind != type) continue;
+                if (b.Effect.Kind != type || (applies != null && !applies(b))) continue;
                 result += b.Effect.Value;
                 if (used == null) Consume(u, b);
                 else if (b.Uses > 0 && !used.Contains(b)) used.Add(b);

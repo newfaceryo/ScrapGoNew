@@ -9,6 +9,10 @@
        "svals": [{"Value": 1, "Turn": 2, "Count": 1}]},
       {"funcType": "gainStar", "funcTargetType": "self", "funcTargetTeam": "player", "svals": [{"Value": 5}]}
     ]}},
+    {"nice": {"id": 13, "coolDown": [5], "functions": [
+      {"funcType": "addState", "funcTargetType": "enemy", "funcTargetTeam": "player",
+       "buffs": [{"type": "donotNoble", "vals": [{"id": 200}]}], "svals": [{"Rate": 750, "Turn": 1}]}
+    ]}},
     {"nice": {"id": 14, "functions": [
       {"funcType": "damageNpIndividual", "funcTargetType": "enemy", "funcTargetTeam": "player",
        "svals":  [{"Value": 3200, "Target": 2, "Correction": 1200}],
@@ -55,11 +59,16 @@
     ]}},
     {"nice": {"id": 41, "coolDown": [3], "functions": [
       {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
-       "buffs": [{"type": "upTolerance", "vals": [{"id": 100}]}], "svals": [{"Value": 500, "Turn": 2}]},
+       "buffs": [{"type": "upTolerance", "vals": [{"id": 100}], "ckOpIndv": [{"id": 200}]}],
+       "svals": [{"Value": 500, "Turn": 2}]},
       {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
        "buffs": [{"type": "upToleranceSubstate", "vals": [{"id": 100}]}],
        "svals": [{"Value": 500, "Turn": 2}]},
       {"funcType": "gainHp", "funcTargetType": "ptOne", "funcTargetTeam": "player", "svals": [{"Value": 550}]}
+    ]}},
+    {"nice": {"id": 42, "coolDown": [4], "functions": [
+      {"funcType": "lossNp", "funcTargetType": "enemy", "funcTargetTeam": "player", "svals": [{"Value": 2500}]},
+      {"funcType": "gainNp", "funcTargetType": "self", "funcTargetTeam": "player", "svals": [{"Value": 2000}]}
     ]}},
     {"nice": {"id": 44, "functions": [
       {"funcType": "damageNpHpratioHigh", "funcTargetType": "enemy", "funcTargetTeam": "player",
@@ -81,6 +90,10 @@
        "traitVals": [{"id": 100}, {"id": -101}], "svals": [{"Value": 0, "Value2": 1}]},
       {"funcType": "addState", "funcTargetType": "enemy", "funcTargetTeam": "player",
        "buffs": [{"type": "downAtk", "vals": [{"id": 200}]}], "svals": [{"Value": 150, "Turn": 2}]}
+    ]}},
+    {"nice": {"id": 53, "coolDown": [5], "functions": [
+      {"funcType": "addState", "funcTargetType": "ptOne", "funcTargetTeam": "player",
+       "buffs": [{"type": "guts", "vals": [{"id": 100}]}], "svals": [{"Value": 700, "Turn": 3, "Count": 1}]}
     ]}},
     {"nice": {"id": 54, "functions": [
       {"funcType": "damageNpPierce", "funcTargetType": "enemyAll", "funcTargetTeam": "player",

@@ -29,6 +29,7 @@ namespace ScrapGo.Client
             ArtsCorrection => "蓝牌易伤", QuickCorrection => "绿牌易伤", ImmediateHurt => "伤害",
             StarGen2 => "暴击星", HPRecovery => "治疗", DebuffCleanse => "净化", BuffRemoval => "驱散",
             OverchargeUp => "OC", RemovalResist => "解除耐性", RemovalGrant => "解除成功率",
+            StateImmune => "状态免疫", StateGrant => "状态成功率", StateResist => "状态耐性",
             DeathImmune => "即死免疫", DeathResist => "即死耐性", DeathGrant => "即死成功率",
             HealGrant => "治疗量", HPRecoveryGain => "受治疗量", NPScale => "当前NP",
             PercentHeal => "按最大HP回复", HpLoss => "扣血", SafeHpLoss => "扣血保底1",
@@ -48,7 +49,7 @@ namespace ScrapGo.Client
             string name = Short(e.Kind);
             if (e.Kind == OverchargeUp) return name + "+" + e.Value;
             if (e.Kind is AddTrait or SuppressTrait) return name + e.Value;
-            return e.Value == 0 || e.Kind == Trigger || e.Kind == Guts ? name : name + (e.Negative ? "↓" : "↑");
+            return e.Value == 0 || e.Kind == Trigger || e.Kind == Guts ? name : name + (e.Value < 0 ? "↓" : "↑");
         }
 
         private string PowerHint(Power power, int oc = 0)
@@ -95,6 +96,8 @@ namespace ScrapGo.Client
                     what += e.Traits.SequenceEqual(new[] { -101, 100 }) ? "（常规强化，OC除外）" :
                         e.Traits.Count == 0 ? "" : "（状态特性" + string.Join("/", e.Traits) + "）";
                 if (e.Count.Limit > 0) what += "（上限" + e.Count.Limit + "）";
+                if (e.StateRule != null && e.StateRule.OpponentTraits.SequenceEqual(new[] { 200 }))
+                    what += "（弱化）";
                 return who + " " + (e.Chance != 10000 ? Percent(e.Chance) + "概率 " : "") + what +
                     (e.Turns == 0 ? "" : " " + e.Turns + "轮") + (e.Uses == 0 ? "" : " " + e.Uses + "次") +
                     (e.Tag == 0 ? "" : "（特性 " + e.Tag + "）") +
@@ -132,6 +135,7 @@ namespace ScrapGo.Client
                 EventKind.Heal => to + "  恢复 " + e.Value + " HP",
                 EventKind.HpLost => to + "  扣除 " + e.Value + " HP，剩余 HP " + e.Detail,
                 EventKind.DeathCheck => to + "  即死判定，最终概率 " + Percent(e.Value),
+                EventKind.StateCheck => to + "  状态生效概率 " + Percent(e.Detail) + " → " + Percent(e.Value),
                 EventKind.Overcharge => who + "  " + PowerName(e.PowerId) + "  OC" + e.Value + "，消耗 " + Percent(e.Detail) + " NP",
                 EventKind.TraitBonus => to + "  特性 " + e.Detail + "，伤害倍率 ×" + Percent(e.Value),
                 EventKind.CountBonus => to + "  特性计数 " + e.Detail + "，伤害倍率 ×" + Percent(e.Value),

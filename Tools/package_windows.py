@@ -6,7 +6,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "Artifacts/Windows"
-DEFAULT = ROOT / "Artifacts/ScrapGo-Windows-x64-LAN.zip"
+DEFAULT = ROOT / "Artifacts/ScrapGo-Windows-x64-Laplace.zip"
 FILES = ("ScrapGo.exe", "TuanjiePlayer.dll", "TuanjieCrashHandler64.exe")
 DIRS = ("MonoBleedingEdge", "ScrapGo_Data")
 HELP = (ROOT / "Docs/Playtest.md").read_text(encoding="utf-8-sig")

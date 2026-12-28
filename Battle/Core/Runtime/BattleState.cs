@@ -71,13 +71,14 @@ namespace ScrapGo.Battle
         internal IEnumerable<int> BuffTraits => Buffs.SelectMany(b => b.Effect.Traits);
 
         // Duplicate granted traits matter for count-based effects. Suppression has final priority.
-        internal IEnumerable<int> ActiveTraits(bool includeBuffs)
+        internal IEnumerable<int> ActiveTraits(bool includeBuffs, IEnumerable<int> extra = null)
         {
             var suppress = Buffs.Where(b => b.Effect.Kind == EffectKind.SuppressTrait)
                 .Select(b => b.Effect.Value).ToArray();
             var traits = Definition.Tags.Concat(Buffs.Where(b => b.Effect.Kind == EffectKind.AddTrait)
                 .Select(b => b.Effect.Value));
             if (includeBuffs) traits = traits.Concat(BuffTraits);
+            if (extra != null) traits = traits.Concat(extra);
             return traits.Where(t => !suppress.Contains(t));
         }
         public readonly IReadOnlyList<Status> Statuses;

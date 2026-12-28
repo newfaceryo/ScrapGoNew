@@ -30,6 +30,8 @@ PINNED = {
     "utils/battle_utils": "2cc97b3e3140ae8405dd874b608b9b88b69b2868f35e354d9347959ac9be26c5",
     "utils/buff_utils": "e714a4c777250202723efad1af1c6a49063bc1e87bf7f8c0346db22adc76280f",
     "functions/gain_np_target_sum": "a956fe3a4dc1391c20f69daf4154dc3c5218eaa01122a2afda65af7c9a951ae0",
+    "functions/add_state": "efb343e32b77efed0a707130e04b6be454f5c1e637a5b4a1942e6936b60da08f",
+    "models/buff": "09a4d5a7a7fcb5175aae860671d6ebbdd90133a9495bdb92b4af7f91e1460f3e",
 }
 
 

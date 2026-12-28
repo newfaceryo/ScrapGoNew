@@ -61,6 +61,8 @@ def translate(e, level):
     target = TARGETS[integer(e["targetType"], 0, 4, "targetType")]
     value = leveled(e, "stepValues", "fixValue", level)
     chance = leveled(e, "stepPercents", "percent", level)
+    # Legacy probability fields above 100% have not been validated as Nice-style overcap rates.
+    integer(chance or 10000, 0, 10000, "chance")
     require(not e["isReversePositive"], "polarity reversal")
     tags = e["conditionTags"]
     require(len(tags) <= 1 and e["effectTagRelation"] == 0, "complex tags")

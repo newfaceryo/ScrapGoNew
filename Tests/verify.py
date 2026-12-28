@@ -1,5 +1,6 @@
 """Offline loopback integration check. Run with python -B Tests/verify.py."""
 from pathlib import Path
+import argparse
 import hashlib
 import os
 import shutil
@@ -66,6 +67,19 @@ def run_group(work, title, host, clients, reference, plans=None):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seeds", type=int, default=32, help="compare full battles for seeds 1..N (max 10000)")
+    parser.add_argument("--laplace-source", type=Path, help="optional pinned Chaldea checkout for Dart verification")
+    parser.add_argument("--dart", help="Dart executable for --laplace-source")
+    args = parser.parse_args()
+    if not 1 <= args.seeds <= 10000:
+        parser.error("--seeds must be between 1 and 10000")
+    if args.dart and not args.laplace_source:
+        parser.error("--dart requires --laplace-source")
+    if args.laplace_source:
+        dart = str(Path(args.dart).resolve()) if args.dart and Path(args.dart).is_file() else args.dart or "dart"
+        sp.run([sys.executable, "-B", "Tests/laplace_reference.py", "--check", "--source",
+                str(args.laplace_source.resolve()), "--dart", dart], cwd=ROOT, check=True)
     sp.run([sys.executable, "-B", "Tests/content_cases.py"], cwd=ROOT, check=True)
     sp.run([sys.executable, "-B", "Tools/Content/build_rules.py", "--check"], cwd=ROOT, check=True)
     sp.run([sys.executable, "-B", "Tools/Content/audit_nice.py", "--check"], cwd=ROOT, check=True)
@@ -99,6 +113,15 @@ def main():
             if not result.startswith("OK ") or (reference and result != reference):
                 raise RuntimeError(f"Inconsistent local run: {name} -> {result}")
             reference = result
+            print("PASS", name, result)
+        sweep = None
+        for name, cmd in runtime.items():
+            result = sp.check_output([*cmd, "sweep", str(args.seeds)], cwd=work, env=ENV,
+                                     timeout=30 + args.seeds // 4, creationflags=FLAGS,
+                                     encoding="utf-8-sig").strip().lstrip(chr(0xfeff))
+            if not result.startswith("OK seeds=") or (sweep and result != sweep):
+                raise RuntimeError(f"Inconsistent seed sweep on {name}: {result}")
+            sweep = result
             print("PASS", name, result)
         dotnet = runtime["dotnet"]
         a, b = runtime.get("Unity", dotnet), runtime.get("Tuanjie", dotnet)

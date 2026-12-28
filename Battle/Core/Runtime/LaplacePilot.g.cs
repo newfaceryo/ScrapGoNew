@@ -8,6 +8,8 @@ namespace ScrapGo.Battle
                     new Effect(EffectKind.Attack, Target.Allies, 1500, turns: 2, traits: new int[] { 100 }),
                     new Effect(EffectKind.OverchargeUp, Target.Self, 1, turns: 2, uses: 1, traits: new int[] { 100, 101 }),
                     new Effect(EffectKind.StarGen2, Target.Self, 5)),
+            new Power(13, 5,
+                    new Effect(EffectKind.NPSeal, Target.Enemy, 0, turns: 1, chance: 7500, traits: new int[] { 200 })),
             new Power(14, new Effect[][] {
                 new Effect[] {
                     new Effect(EffectKind.TraitDamage, Target.Enemy, 32000, bonus: 12000, traits: new int[] { 2 }),
@@ -70,9 +72,12 @@ namespace ScrapGo.Battle
                     new Effect(EffectKind.StarGen2, Target.Self, 23),
                     new Effect(EffectKind.SkillCooldown, Target.Self, -1, skillSlot: 1) } }),
             new Power(41, 3,
-                    new Effect(EffectKind.DebuffResist, Target.Ally, 5000, turns: 2, traits: new int[] { 100 }),
+                    new Effect(EffectKind.StateResist, Target.Ally, 5000, turns: 2, traits: new int[] { 100 }, stateRule: new StateRule(opponentTraits: new int[] { 200 })),
                     new Effect(EffectKind.RemovalResist, Target.Ally, 5000, turns: 2, traits: new int[] { 100 }),
                     new Effect(EffectKind.HPRecovery, Target.Ally, 550)),
+            new Power(42, 4,
+                    new Effect(EffectKind.NPCharge, Target.Enemy, -2500),
+                    new Effect(EffectKind.NPCharge, Target.Self, 2000)),
             new Power(44, new Effect[][] {
                 new Effect[] {
                     new Effect(EffectKind.HighHpDamage, Target.Enemy, 24000, bonus: 5000),
@@ -95,6 +100,8 @@ namespace ScrapGo.Battle
             new Power(52, 4,
                     new Effect(EffectKind.RemoveStatus, Target.Enemy, -1, traits: new int[] { -101, 100 }),
                     new Effect(EffectKind.Attack, Target.Enemy, -1500, turns: 2, traits: new int[] { 200 })),
+            new Power(53, 5,
+                    new Effect(EffectKind.Guts, Target.Ally, 700, turns: 3, uses: 1, traits: new int[] { 100 })),
             new Power(54, new Effect[][] {
                 new Effect[] {
                     new Effect(EffectKind.IgnoreDefenseHurt, Target.Enemies, 15000),

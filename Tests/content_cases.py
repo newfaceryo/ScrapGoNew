@@ -203,16 +203,18 @@ class NiceChecks(unittest.TestCase):
             f["buffs"][0].update(edit)
             with self.subTest(edit=edit), self.assertRaises(ValueError):
                 convert_function(f, 1, 1)
-        for extra in (dict(force=True), dict(ignoreDeathRate=True), dict(scope="Allies"),
+        for extra in (dict(force=1), dict(ignoreDeathRate=True), dict(scope="Allies"),
                       dict(limit=2), dict(baseMultiplier=5000), dict(conditions=[1] * 65)):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 effect_code(dict(kind="Defense", target="Self", turns=2, value=100, **extra))
 
     def test_audit_does_not_treat_partial_support_as_playable(self):
         supported = dict(id=1, functions=[function("gainNp", 10)], name="DO_NOT_EMIT")
-        both = dict(id=2, functions=[function("gainHp", 10, "ptOne"), function("lossNp", 5, "enemy")])
+        both = dict(id=2, coolDown=[3], functions=[function("gainHp", 10, "ptOne"), function("lossNp", 5, "enemy")])
         mixed = dict(id=3, coolDown=[2], functions=[function("missingOp", 1), function("gainNp", 300)])
-        result = audit(dict(skills=[mixed], noblePhantasms=[both, supported]))
+        result = audit(dict(skills=[mixed, both], noblePhantasms=[supported]))
+        with self.assertRaisesRegex(ValueError, "cannot select an ally"):
+            nice_rows(dict(id=4, functions=[function("gainHp", 10, "ptOne")]), 1)
         self.assertEqual((result["accepted"], result["records"], result["mapped"], result["functions"]),
                          (1, 3, 4, 5))
         self.assertNotIn("DO_NOT_EMIT", json.dumps(result))
@@ -223,6 +225,23 @@ class NiceChecks(unittest.TestCase):
         overlay = load(OVERLAY)
         overlay["powers"].append(overlay["powers"][0])
         self.assertIn("duplicate replacement", str(audit(overlay)["failures"]))
+
+    def test_activation_filters_groups_and_stack_limits(self):
+        f = function("addState", 250, "ptAll", "upTolerance")
+        f["buffs"][0].update(buffGroup=32, ckOpIndv=[dict(id=200), dict(id=-201)])
+        v = f["svals"][0]
+        v.update(Turn=3, Rate=1500, ForceAddState=0, SameBuffLimitNum=2, SameBuffLimitTargetIndividuality=9)
+        effect = convert_function(f, 1, 1)
+        self.assertEqual(effect["chance"], 15000)
+        self.assertTrue(effect["force"])
+        self.assertEqual(effect["stateRule"], dict(group=32, opponentTraits=[-201, 200], maxStacks=2, stackTrait=9))
+        self.assertIn("new StateRule(group: 32", effect_code(effect))
+        del v["SameBuffLimitNum"]
+        with self.assertRaisesRegex(ValueError, "stack limit"):
+            convert_function(f, 1, 1)
+        for options in (dict(group=0), dict(maxStacks=2), dict(group=-1), dict(selfTraits=[100])):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                effect_code(dict(kind="Attack", target="Self", value=10, turns=2, stateRule=options))
 
 
 if __name__ == "__main__":

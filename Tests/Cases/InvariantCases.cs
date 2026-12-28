@@ -87,14 +87,17 @@ namespace ScrapGo.Probe
             Check(rejected, "Advanced finished match");
         }
 
-        internal static Duel Simulate(uint seed)
+        internal static Duel Simulate(uint seed, Action<Duel> inspect = null, BattleRules rules = null,
+            bool swapPatterns = false)
         {
-            var match = new Duel(Practice.Start(seed));
+            var match = new Duel(rules == null ? Practice.Start(seed) : new BattleState(rules, seed));
             int last = 0;
             while (!match.Finished)
             {
                 var before = match.State;
-                match = match.Play(Practice.Choose(before, Seat.A), Practice.Choose(before, Seat.B));
+                match = match.Play(Practice.ChooseWithPattern(before, Seat.A, swapPatterns ? Seat.B : Seat.A),
+                                   Practice.ChooseWithPattern(before, Seat.B, swapPatterns ? Seat.A : Seat.B));
+                inspect?.Invoke(match);
                 foreach (var e in match.Last.Events)
                     Check(e.Sequence == ++last && e.Round == match.Index, "Missing or reordered event");
                 foreach (var t in new[] { match.State.A, match.State.B })
@@ -103,8 +106,10 @@ namespace ScrapGo.Probe
                     foreach (var u in t.Members)
                     {
                         Check(u.Hp >= 0 && u.Hp <= u.Definition.MaxHp && u.Np >= 0 &&
-                            u.Np <= BattleRules.MaxNp && u.Cooldowns.All(cd => cd >= 0), "Resource bounds");
-                        Check(u.Statuses.All(s => s.Uses + s.Turns > 0), "Expired status on board");
+                            u.Np <= BattleRules.MaxNp && u.Cooldowns.All(cd => cd >= 0 && cd <= 999), "Resource bounds");
+                        Check(u.Statuses.All(s => s.Uses >= 0 && s.Turns >= 0 && s.Uses + s.Turns > 0 &&
+                            ReferenceEquals(s.Effect, before.Rules.Get(s.PowerId).AtCharge(s.Charge)[s.EffectIndex])),
+                            "Expired status or incorrect OC row on board");
                     }
                 }
                 foreach (StreamId stream in Enum.GetValues(typeof(StreamId)))
@@ -121,8 +126,47 @@ namespace ScrapGo.Probe
             return match;
         }
 
+        internal static string Sweep(int count, BattleRules rules = null, bool swapPatterns = false)
+        {
+            if (count < 1 || count > 10000) throw new ArgumentOutOfRangeException(nameof(count));
+            int rounds = 0, wonA = 0, wonB = 0, releases = 0, charged = 0, bonuses = 0;
+            var results = new List<string>();
+            void Inspect(Duel turn)
+            {
+                foreach (var e in turn.Last.Events)
+                {
+                    if (e.Kind == EventKind.Action && e.Action?.Kind == ActionKind.Release) releases++;
+                    if (e.Kind == EventKind.Overcharge)
+                    {
+                        Check(e.Value >= 1 && e.Value <= 5 && e.Detail >= BattleRules.Scale &&
+                            e.Detail <= BattleRules.MaxNp, "Invalid OC release");
+                        if (e.Value > 1) charged++;
+                    }
+                    if (e.Kind is EventKind.TraitBonus or EventKind.CountBonus) bonuses++;
+                }
+            }
+            for (uint seed = 1; seed <= count; seed++)
+            {
+                Duel match;
+                try { match = Simulate(seed, Inspect, rules, swapPatterns); }
+                catch (Exception e) { throw new InvalidOperationException("Seed " + seed + " failed: " + e.Message, e); }
+                results.Add(match.Digest);
+                rounds += match.Index;
+                if (match.State.Result == Outcome.A) wonA++;
+                if (match.State.Result == Outcome.B) wonB++;
+            }
+            return FormattableString.Invariant(
+                $"seeds={count} rounds={rounds} A={wonA} B={wonB} draws={count-wonA-wonB} NP={releases} OC2+={charged} trait={bonuses} ") +
+                Session.Hash(string.Join("|", results));
+        }
+
         internal static void Run()
         {
+            var roster = LaplacePilot.Create();
+            Check(roster.SwapTeams().Canonical != roster.Canonical &&
+                roster.SwapTeams().SwapTeams().Canonical == roster.Canonical, "Team swap not reversible");
+            Check(Simulate(Practice.Seed, rules: roster).Digest !=
+                Simulate(Practice.Seed, rules: roster, swapPatterns: true).Digest, "Pattern swap had no effect");
             Inputs();
             Positions();
             var baseline = new Duel(Sample());

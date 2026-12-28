@@ -8,7 +8,7 @@ namespace ScrapGo.Battle
     {
         Skill, Action, Blocked, Damage, Heal, Np, Stars, Applied, Consumed, Expired, Removed,
         Triggered, Died, Revived, Failed, Critical, Roll, End,
-        Overcharge, TraitBonus, CooldownChanged, TurnsChanged, UsesChanged, HpLost, DeathCheck, CountBonus
+        Overcharge, TraitBonus, CooldownChanged, TurnsChanged, UsesChanged, HpLost, DeathCheck, CountBonus, StateCheck
     }
 
     public enum BlockedBy { None, Dead, Stunned, Sealed, LowNp, NoTarget, Cooldown }
