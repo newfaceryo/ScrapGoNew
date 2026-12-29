@@ -1,6 +1,6 @@
 # ScrapGo 游戏与架构设计
 
-**M2　｜　双人同时出牌的队伍对战　｜　Windows 联机试玩版**
+**M3 内容原型　｜　双人同时出牌的队伍对战　｜　Windows 联机试玩版**
 
 [工程入口](../README.md) · [战斗规则](Battle.md) · [联机协议](Network.md) · [技能与美术](../Content/README.md) · [迁移依据](Legacy.md) · [验收计划](Roadmap.md)
 
@@ -21,7 +21,7 @@
 | 可维护的技能系统 | 一套效果执行器供角色技能、装备技能、宝具和触发子技能调用 | 新内容优先通过组合已支持的效果来增加，未知效果在导入时报告。 |
 | 客户端 | 首先沿用团结 2022.3.62t2，PC 先行 | 沿用现有开发环境。后续分别验证移动端、WebGL、微信小游戏。 |
 | 服务部署 | 从单个 .NET 进程管理多个独立房间起步 | 每局只在指令、计时或连接变化时工作。首版无需为每局启动编辑器或独立游戏进程。 |
-| 开源 | 项目按开源方向组织，候选许可 AGPL-3.0 | 发布前依据实际引入的依赖、代码和内容确认授权边界。尚未发布或引入 Laplace 源码。 |
+| 开源 | 项目按开源方向组织，候选许可 AGPL-3.0 | 本阶段按上游行为独立编写 C#，选定的 Dart 函数只在本机做对照。参考版本与差异见[来源记录](Laplace.md)。项目许可待确定。 |
 
 ## 3. 依赖和运行位置
 
@@ -33,8 +33,11 @@ flowchart TB
   S --> N
   N --> B["ScrapGo.Battle"]
   U --> B
-  T["Python 离线配置工具"] -.-> D["生成的 Pilot.g.cs"]
+  C["M2 基表与 Nice 配置"] -.-> T["Python 离线校验与转换"]
+  T -.-> D["Pilot.g.cs 和 LaplacePilot.g.cs"]
   D -.-> B
+  L["可选的上游 Dart 对照"] -.-> V["数值测试样例"]
+  V -.-> P
 ```
 
 实线表示源码引用，虚线表示构建前的数据转换。客户端工程通过本地包引用源码，命令行与房间服务通过项目引用构建相同文件。Unity、团结生成的项目文件不加入根解决方案。构建中间文件放在根目录的 `Artifacts/`，避免编辑器把编译结果当成第二份插件导入。
@@ -42,6 +45,7 @@ flowchart TB
 | 模块 | 当前入口 | 边界 |
 | --- | --- | --- |
 | 战斗 | [BattleEngine.Resolve](../Battle/Core/Runtime/BattleEngine.cs) · [Effects](../Battle/Core/Runtime/Effects.cs) | 验证整轮计划，复制局面，执行行动，产生事件与下一局面。无引擎、网络和全局可变状态。 |
+| 效果与数据 | [LaplaceEffects](../Battle/Core/Runtime/LaplaceEffects.cs) · [Nice 转换器](../Tools/Content/nice.py) | 编译期确定目标、等级、五档参数和条件。运行期决定实际档位、状态计数、解除与结算。 |
 | 协议 | [PlayerSession](../Network/Protocol/Runtime/PlayerSession.cs) · [Session](../Network/Protocol/Runtime/Session.cs) | 指令交换、承诺与揭晓、对账。传输由外部提供。 |
 | 服务端 | [Room.Run](../Server/Rooms/Room.cs) | 一局的两席，收齐计划后统一执行，再把两份指令与摘要交给客户端复算。 |
 | 客户端 | [MatchTable](../Client/Assets/ScrapGo/MatchTable.cs) · [LocalPeer](../Client/Assets/ScrapGo/LocalPeer.cs) · [TableLobby](../Client/Assets/ScrapGo/TableLobby.cs) | 输入、战报、网卡选择、局域网邀请与同机联机。后台线程等对方，确认后由主线程显示新局面。 |
@@ -84,4 +88,4 @@ Duel.Play(planA, planB) -> Duel { State, Last, Index, Digest, PlanA, PlanB }
 1. **同槽抢先权**。旧版部分技能和同色双宝具按 P1 先执行。需比较固定顺序、轮流先手和同槽同时生效，统计交换座位后的胜率差。
 2. **发牌信息量**。先保留共同的发牌位置。保留多少敌方配卡信息会改变猜牌体验。引入真正的秘密手牌前需要重新评估纯 P2P 模式。
 3. **回合时限**。先记录真实选牌耗时，再决定默认倒计时、超时替代行动和掉线宽限时间。
-4. **效果复用方式**。保留 [Laplace 调研](Laplace.md) 中的数据结构和时序对照。是否继续增加通用操作，取决于未覆盖效果的实际使用率和跨环境回归成本。
+4. **效果复用方式**。已实现的通用规则及刻意保留的差异见 [Laplace 选择性移植](Laplace.md)。下一批按授权输入中缺失效果阻塞的完整技能数量排序，同时评估对六格调度和联机复算的影响。

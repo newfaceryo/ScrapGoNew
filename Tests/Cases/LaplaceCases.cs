@@ -368,9 +368,16 @@ namespace ScrapGo.Probe
             }
             Check(m2.Index == 14 && m2.Digest == "0E3F141ED8E8B218F1A1BCD77128D7978A8B4732438BE2A7ABC045AEEDEB1E12" &&
                 Replay.VerifyPractice(records).Digest == m2.Digest, "M2 replay drift");
+            var manual = v2.Play("X0123/110/331", Practice.Choose(v2.State, Seat.B));
+            Check(manual.Last.Events.Any(e => e.Kind == EventKind.Overcharge && e.Source == 1 && e.Slot == 1 &&
+                    e.Value == 3 && e.Detail == 13800) &&
+                manual.Last.Events.Any(e => e.Kind == EventKind.TraitBonus && e.Source == 1 && e.Slot == 1 &&
+                    e.Value == 14000), "Selected ally and self OC boosts did not stack on release");
             v2 = v2.Play(Practice.Choose(v2.State, Seat.A), Practice.Choose(v2.State, Seat.B));
-            Check(v2.Last.Events.Any(e => e.Kind == EventKind.Overcharge && e.Source == 1 && e.Value == 2) &&
-                v2.Last.Events.Any(e => e.Kind == EventKind.TraitBonus && e.Source == 1 && e.Value == 13000),
+            Check(v2.Last.Events.Any(e => e.Kind == EventKind.Overcharge && e.Source == 1 && e.Slot == 3 && e.Value == 2) &&
+                v2.Last.Events.Any(e => e.Kind == EventKind.TraitBonus && e.Source == 1 && e.Value == 13000) &&
+                v2.Last.Events.Any(e => e.Kind == EventKind.Damage && e.Source == 1 && e.Target == 4 && e.Slot == 3 &&
+                    e.Value == 2470),
                 "Practice no longer exercises OC2 and conditional damage");
         }
 

@@ -2,7 +2,7 @@
 
 [返回总设计](../Docs/Design.md) · [战斗规则](../Docs/Battle.md) · [迁移样例](../Docs/Legacy.md)
 
-当前 [Pilot.json](Pilot.json) 是两支原创练习队。它包含 18 个主动技能、6 个宝具和 4 个子技能。每项技能由通用操作组成，战斗层没有按六名角色 ID 分支的逻辑。名称、颜色图标与技能说明在客户端显示。热更新、动态换包与后排系统尚未实现。
+两支原创练习队的 M2 基表 [Pilot.json](Pilot.json) 包含 18 个主动技能、6 个宝具和 4 个子技能。当前对局用 [Laplace.json](Laplace.json) 覆盖其中 11 个主动技能和全部 6 个宝具。其余技能沿用基表。每项技能由通用操作组成，战斗层没有按六名角色 ID 分支的逻辑。名称、颜色图标与技能说明在客户端显示。热更新、动态换包与后排系统尚未实现。
 
 ## 数据如何进入游戏
 
@@ -17,15 +17,53 @@
 
 ### 编辑、生成和验证
 
-在仓库根目录修改 `Content/Pilot.json` 后运行以下命令。
+日常改动优先编辑 `Content/Laplace.json`。M2 表用于重放旧录像，改动基表会影响对应的开局摘要。在仓库根目录执行以下命令。
 
 ```powershell
+python -B Tools/Content/audit_nice.py --check
 python -B Tools/Content/build_rules.py
 python -B Tools/Content/build_rules.py --check
 python -B Tests/verify.py
 ```
 
-生成器将输入整理为 [Pilot.g.cs](../Battle/Core/Runtime/Pilot.g.cs)。两端从同一份源码构建。拒绝重复键、重复技能 ID、无效目标、未知效果、无效持续时间、缺失引用和悬空子技能。导入器只处理已列出的 Nice 子集。详见 [Laplace 调研和字段换算](../Docs/Laplace.md)。
+生成器输出 [Pilot.g.cs](../Battle/Core/Runtime/Pilot.g.cs) 和 [LaplacePilot.g.cs](../Battle/Core/Runtime/LaplacePilot.g.cs)。两端从同一份源码构建。拒绝重复键、重复技能 ID、无效目标、未知效果、无效持续时间、缺失引用和悬空子技能。导入器只处理已列出的 Nice 子集。详见 [Laplace 的支持范围和字段换算](../Docs/Laplace.md)。
+
+### 如何试导入一个技能
+
+下面是一个原创示例。把 JSON 存到 `Local/overlay.json`，`replace` 将外部编号 88888888 对应的技能装到本地技能 33。选中的友方获得 38% NP，且三轮内下一次成功释放宝具时 OC 加一档。`upChagetd` 沿用数据格式的原拼写。
+
+```json
+{
+  "format": "laplace-v1",
+  "powers": [{
+    "replace": 33, "level": 1,
+    "nice": {
+      "id": 88888888, "coolDown": [5],
+      "functions": [
+        {"funcType":"gainNp","funcTargetTeam":"player","funcTargetType":"ptOne","svals":[{"Value":3800}]},
+        {"funcType":"addState","funcTargetTeam":"player","funcTargetType":"ptOne",
+         "buffs":[{"type":"upChagetd","vals":[{"id":100},{"id":101}]}],
+         "svals":[{"Value":1,"Turn":3,"Count":1}]}
+      ]
+    }
+  }]
+}
+```
+
+```powershell
+python -B Tools/Content/audit_nice.py Local/overlay.json --check
+python -B Tools/Content/build_rules.py --overlay Local/overlay.json --out Local/LaplacePilot.g.cs
+```
+
+输出留在 `Local/`，不会改变正在使用的试玩表。确认目标、单位和行为后，将这项配置合入 `Content/Laplace.json`，替换相同本地编号的条目，再按上节重新生成并测试。
+
+批量预检也接受一份 NiceSkill 或 NiceTd、对象数组，或含 `skills`、`noblePhantasms` 数组的对象。`--level` 覆盖选定等级，默认采用覆盖表中的等级，未指定时取第 1 级。`--report` 只创建新文件，`--check` 遇到无法转换的内容会返回失败。报告分别列出整条技能和单个函数的结果，最终还需用覆盖表核对本地槽位。
+
+```powershell
+python -B Tools/Content/audit_nice.py Local/nice.json --level 1 --report Local/coverage.json
+```
+
+### 原生触发子技能
 
 例如以下技能在三轮内最多触发两次。每次用绿牌出手前，先给本次攻击目标附加两轮绿牌易伤。只需把主技能 32 放入角色技能列表，子技能 35 不占用主动技能栏。
 
@@ -53,7 +91,7 @@ python -B Tests/verify.py
 | 数值与期限 | 固定量或比例、等级表、成功率、剩余回合、剩余次数和消耗时机。 |
 | 同时触发 | 优先级、来源顺序、目标顺序、能否叠加、刷新、驱散或递归。 |
 
-运行时的 [Effect](../Battle/Core/Runtime/Rules.cs) 将类型、目标、数值、回合、次数、万分制概率、触发点、可选卡色、不可解除标记和单一特性过滤分开。下表是一种护卫技能的配置思路。
+运行时的 [Effect](../Battle/Core/Runtime/Rules.cs) 将类型、目标、数值、回合、次数、万分制概率、触发点、可选卡色、不可解除标记和特性条件分开。`StateRule` 描述分组、层数和生效条件，`CountRule` 描述计数对象和上限。下表是一种护卫技能的配置思路。
 
 | 时间 | 目标 | 动作 |
 | --- | --- | --- |
